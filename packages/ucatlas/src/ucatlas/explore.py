@@ -310,7 +310,7 @@ def write(g: dict, out: Path, *, tries: int | None = None,
         (out / name).write_bytes((ASSETS / name).read_bytes())
     page = page.replace("/*GRAPH*/null", json.dumps(g, separators=(",", ":")).replace("</", "<\\/"))
     path = out / PAGE
-    path.write_text(page, encoding="utf-8")
+    path.write_text(page, encoding="utf-8", newline="\n")
     return path
 
 

@@ -13,7 +13,7 @@ def compile_text(text: str, schema: str = "s") -> dict[str, dict]:
 
 
 def shop() -> dict[str, dict]:
-    return compile_text((samples.HERE / "shop.sql").read_text(), "shop")
+    return compile_text((samples.HERE / "shop.sql").read_text(encoding="utf-8"), "shop")
 
 
 SCHEMA = "CREATE SCHEMA s;"

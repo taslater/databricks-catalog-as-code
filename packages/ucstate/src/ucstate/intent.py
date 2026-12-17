@@ -119,7 +119,7 @@ def allowances(entries: list | None) -> set[tuple[str, str]]:
 def refactors(path: Path) -> list[Refactor]:
     if not path.exists():
         return []
-    entries = yaml.safe_load(path.read_text()) or []
+    entries = yaml.safe_load(path.read_text(encoding="utf-8")) or []
     if not isinstance(entries, list):
         raise IntentError(f"{path.name}: a list of entries, each with an id")
     out, ids = [], set()
@@ -182,7 +182,7 @@ def scripts(root: Path) -> list[Script]:
     for path, kind in [*((p, "transition") for p in sorted(folder.glob("*.sql"))),
                        *((p, "once") for p in sorted((folder / "once").glob("*.sql")))]:
         rel = path.relative_to(root)
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         fields, body = header(text)
         if fields.get("ucstate") != kind:
             raise IntentError(f"{rel}: the first line must be `-- ucstate: {kind}`")

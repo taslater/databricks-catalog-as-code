@@ -155,13 +155,13 @@ def write(s: Snapshot, out: str | Path) -> Path:
     if path.exists():
         raise SnapshotError(f"{path} exists, and a snapshot is never replaced")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dumps(s))
+    path.write_text(dumps(s), encoding="utf-8", newline="\n")
     return path
 
 
 def load(path: Path) -> Snapshot:
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
         raise SnapshotError(f"{path}: not a snapshot: {e}") from None
     if not isinstance(data, dict) or data.get("format") != FORMAT:

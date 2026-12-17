@@ -8,11 +8,12 @@ from ucstate.project import Project, ProjectError
 
 def make(tmp_path: Path, files: dict[str, str]) -> Project:
     (tmp_path / "project.yml").write_text(
-        "warehouse_id: w\nschemas: [s]\ntargets:\n  dev: {catalog: ucstate_dev}\n")
+        "warehouse_id: w\nschemas: [s]\ntargets:\n  dev: {catalog: ucstate_dev}\n",
+            encoding="utf-8")
     for rel, text in files.items():
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     return Project.load(tmp_path)
 
 
@@ -66,21 +67,21 @@ def test_a_function_called_replace_is_not_or_replace(tmp_path):
 def test_the_shadow_may_not_be_a_target(tmp_path):
     (tmp_path / "project.yml").write_text(
         "schemas: [s]\nshadow: {catalog: ucstate_prod}\n"
-        "targets:\n  prod: {catalog: ucstate_prod}\n")
+        "targets:\n  prod: {catalog: ucstate_prod}\n", encoding="utf-8")
     with pytest.raises(ProjectError, match="also a target"):
         Project.load(tmp_path)
 
 
 def test_the_shadow_can_be_overridden_but_still_not_to_a_target(tmp_path):
     (tmp_path / "project.yml").write_text(
-        "schemas: [s]\ntargets:\n  prod: {catalog: ucstate_prod}\n")
+        "schemas: [s]\ntargets:\n  prod: {catalog: ucstate_prod}\n", encoding="utf-8")
     assert Project.load(tmp_path, "ucstate_shadow_pr").shadow_catalog == "ucstate_shadow_pr"
     with pytest.raises(ProjectError, match="also a target"):
         Project.load(tmp_path, "ucstate_prod")
 
 
 def test_the_state_schema_cannot_be_managed(tmp_path):
-    (tmp_path / "project.yml").write_text("schemas: [s, _ucstate]\n")
+    (tmp_path / "project.yml").write_text("schemas: [s, _ucstate]\n", encoding="utf-8")
     with pytest.raises(ProjectError, match="_ucstate holds ucstate's own records"):
         Project.load(tmp_path)
 
@@ -93,10 +94,10 @@ def test_revision_is_the_commit_and_says_when_the_source_is_dirty(tmp_path, monk
     subprocess.run([*git, "init", "-q"], check=True)
     subprocess.run([*git, "add", "."], check=True)
     subprocess.run([*git, "commit", "-qm", "x"], check=True)
-    sha = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True,
+    sha = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, encoding="utf-8",
                          check=True).stdout.strip()
     assert project.revision() == sha
-    (tmp_path / "src/s/schema.sql").write_text("CREATE SCHEMA s COMMENT 'x';")
+    (tmp_path / "src/s/schema.sql").write_text("CREATE SCHEMA s COMMENT 'x';", encoding="utf-8")
     assert project.revision() == f"{sha}+dirty"
     monkeypatch.setenv("GITHUB_SHA", "abc123")
     assert project.revision() == "abc123"

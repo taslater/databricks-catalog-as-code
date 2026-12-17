@@ -175,7 +175,7 @@ def _desired(project: Project, ws: Workspace | None, args: argparse.Namespace) -
 def _dump(model: dict, out: Path | None) -> None:
     text = json.dumps(model, indent=2) + "\n"
     if out:
-        out.write_text(text)
+        out.write_text(text, encoding="utf-8", newline="\n")
     else:
         sys.stdout.write(text)
 
@@ -194,7 +194,7 @@ def cmd_import(project: Project, ws: Workspace, args: argparse.Namespace) -> int
     for rel, text in files.items():
         path = project.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8", newline="\n")
     kinds = Counter(key.split(":")[0] for key, o in model.items() if o["kind"] != "unsupported")
     print(f"wrote {len(files)} files: " + ", ".join(f"{n} {k}" for k, n in sorted(kinds.items())))
     for obj in model.values():
@@ -242,13 +242,14 @@ def cmd_plan(project: Project, ws: Workspace | None, args: argparse.Namespace) -
         run_prechecks(ws, result, log=lambda m: print(m, file=sys.stderr))
     print(result.text())
     if args.out:
-        args.out.write_text(json.dumps(result.to_json(), indent=2) + "\n")
+        args.out.write_text(json.dumps(result.to_json(), indent=2) + "\n", encoding="utf-8",
+            newline="\n")
     return 1 if result.blocked else 0
 
 
 def cmd_apply(project: Project, ws: Workspace, args: argparse.Namespace) -> int:
     """Exit 0 once the target matches the source, 1 when the apply stopped."""
-    saved = Plan.from_json(json.loads(args.plan.read_text())) if args.plan else None
+    saved = Plan.from_json(json.loads(args.plan.read_text(encoding="utf-8"))) if args.plan else None
     if saved and saved.against:
         raise ApplyError(f"{args.plan} was planned against a snapshot, as a preview. Plan "
                          "against the target to apply")
@@ -309,7 +310,8 @@ def cmd_transition(project: Project, ws: Workspace | None, args: argparse.Namesp
     if not generated:
         raise ProjectError(f"{key} in {catalog} already matches the source")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(scaffold(sid, key, desired, live, generated, catalog))
+    path.write_text(scaffold(sid, key, desired, live, generated, catalog), encoding="utf-8",
+        newline="\n")
     print(f"wrote {path.relative_to(project.root)}, for: "
           + "; ".join(c.what for c in generated))
     return 0

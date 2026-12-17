@@ -127,9 +127,11 @@ def grants(securable_type, name):
 
 def setup():
     """Probe 1: a catalog created without a location, on default storage."""
-    sql("create catalog", f"CREATE CATALOG {CAT} COMMENT 'Phase 0 probes; safe to drop'", catalog=None, schema=None)
+    sql("create catalog", f"CREATE CATALOG {CAT} COMMENT 'Phase 0 probes; safe to drop'",
+        catalog=None, schema=None)
     c = rest(f"/api/2.1/unity-catalog/catalogs/{CAT}")
-    record("catalog via REST", {k: c.get(k) for k in ("storage_root", "storage_location", "catalog_type", "isolation_mode", "owner", "error")})
+    record("catalog via REST", {k: c.get(k) for k in ("storage_root", "storage_location",
+        "catalog_type", "isolation_mode", "owner", "error")})
     sql("create schema", f"CREATE SCHEMA {CAT}.p", catalog=None, schema=None)
 
 
@@ -152,7 +154,8 @@ def p02():
         COMMENT 'probe table'
         TBLPROPERTIES ('delta.feature.allowColumnDefaults' = 'supported', 'cac.owner' = 'probe')
     """)
-    sql("check constraint", "ALTER TABLE p.features ADD CONSTRAINT amount_nonneg CHECK (amount >= 0)")
+    sql("check constraint",
+        "ALTER TABLE p.features ADD CONSTRAINT amount_nonneg CHECK (amount >= 0)")
     sql("column mask", "ALTER TABLE p.features ALTER COLUMN email SET MASK p.mask_email")
     sql("row filter", "ALTER TABLE p.features SET ROW FILTER p.region_filter ON (region)")
     sql("table tags", "ALTER TABLE p.features SET TAGS ('domain' = 'probe', 'flag')")
@@ -165,7 +168,7 @@ def p02():
     sql("volume", "CREATE VOLUME p.files COMMENT 'probe volume'")
 
     t = table("features")
-    with open("phase0-features.json", "w") as f:
+    with open("phase0-features.json", "w", encoding="utf-8") as f:
         json.dump(t, f, indent=2)
     record("table keys", sorted(t.keys()))
     record("columns", columns("features"))
@@ -176,14 +179,16 @@ def p02():
     v = table("features_v")
     record("view", {k: v.get(k) for k in ("view_definition", "comment", "view_dependencies")}
            | {"columns": [(c["name"], c.get("comment")) for c in v.get("columns", [])]})
-    record("view catalogAndNamespace", {k: x for k, x in v.get("properties", {}).items() if "catalogAndNamespace" in k})
+    record("view catalogAndNamespace", {k: x for k, x in v.get("properties",
+        {}).items() if "catalogAndNamespace" in k})
     record("table tags (entity-tag-assignments)", tags("tables", f"{CAT}.p.features"))
     record("column tags (entity-tag-assignments)", tags("columns", f"{CAT}.p.features.email"))
     record("schema tags (entity-tag-assignments)", tags("schemas", f"{CAT}.p"))
     record("table grants", grants("table", f"{CAT}.p.features"))
     record("schema grants", grants("schema", f"{CAT}.p"))
     fn = rest(f"/api/2.1/unity-catalog/functions/{CAT}.p.mask_email")
-    record("function", {k: fn.get(k) for k in ("routine_body", "routine_definition", "data_type", "full_data_type", "comment", "input_params", "is_deterministic", "sql_data_access")})
+    record("function", {k: fn.get(k) for k in ("routine_body", "routine_definition", "data_type",
+        "full_data_type", "comment", "input_params", "is_deterministic", "sql_data_access")})
     s = rest(f"/api/2.1/unity-catalog/schemas/{CAT}.p")
     record("schema", {k: s.get(k) for k in ("comment", "properties", "owner", "updated_by")})
     vol = rest(f"/api/2.1/unity-catalog/volumes/{CAT}.p.files")
@@ -191,7 +196,7 @@ def p02():
     d = run_sql("DESCRIBE TABLE EXTENDED p.features AS JSON")
     if "rows" in d:
         doc = json.loads(next(iter(d["rows"][0].values())))
-        with open("phase0-features-describe.json", "w") as f:
+        with open("phase0-features-describe.json", "w", encoding="utf-8") as f:
             json.dump(doc, f, indent=2)
         record("DESCRIBE AS JSON keys", sorted(doc.keys()))
         record("DESCRIBE AS JSON columns", [{k: c.get(k) for k in ("name", "default", "comment", "nullable")} | {"type": c.get("type")} for c in doc.get("columns", [])])
@@ -503,7 +508,7 @@ PROBES = {
 if __name__ == "__main__":
     out = "phase0-results.json"
     try:
-        with open(out) as f:
+        with open(out, encoding="utf-8") as f:
             results = json.load(f)
     except FileNotFoundError:
         pass
@@ -512,5 +517,5 @@ if __name__ == "__main__":
         current = []
         PROBES[name]()
         results[name] = current
-        with open(out, "w") as f:
+        with open(out, "w", encoding="utf-8") as f:
             json.dump(results, f, indent=2, default=str)

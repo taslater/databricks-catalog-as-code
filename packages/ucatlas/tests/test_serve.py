@@ -47,7 +47,7 @@ class Fake:
     def __call__(self, tool, args):
         self.ran.append((tool, args))
         if args[2:4] == ["plan", "--against"]:
-            Path(args[args.index("-o") + 1]).write_text(json.dumps(PLAN))
+            Path(args[args.index("-o") + 1]).write_text(json.dumps(PLAN), encoding="utf-8")
             return Result(f"{tool} ...", 1)
         return Result(f"{tool} ...", 0, "done\n")
 
@@ -58,7 +58,8 @@ def where(tmp_path, monkeypatch):
     (tmp_path / "snapshots").mkdir()
     (tmp_path / "project").mkdir()
     config = tmp_path / "databrickscfg"
-    config.write_text("[DEFAULT]\nhost = https://a.example.com\n[dev]\nhost = https://b.example.com\n")
+    config.write_text("[DEFAULT]\nhost = https://a.example.com\n[dev]\nhost = https://b.example.com\n",
+                      encoding="utf-8")
     monkeypatch.setenv("DATABRICKS_CONFIG_FILE", str(config))
     for day in (1, 2):
         write(make("ucstate_dev", ["shop"], datetime(2026, 11, day, tzinfo=UTC),
@@ -134,7 +135,7 @@ def test_the_home_page_lists_snapshots_newest_first_and_no_profile_is_chosen(app
 
 
 def test_a_broken_snapshot_is_listed_with_why(app, where):
-    (where / "snapshots" / "broken.json").write_text("{}")
+    (where / "snapshots" / "broken.json").write_text("{}", encoding="utf-8")
     assert "format None" in app.home()
 
 
@@ -157,10 +158,11 @@ def test_the_preview_shows_each_option_with_the_command_it_runs(app, where):
 def test_a_drawing_is_made_once_per_snapshot(app, where):
     snap = names(where)[0]
     first = app.draw(snap)
-    assert first.status == 303 and app.runner.ran[-1][1][:2] == ["draw", "--snapshot"]  # type: ignore[attr-defined]
+    assert first.status == 303 and app.runner.ran[-1][1][:2] == ["draw",
+        "--snapshot"]  # type: ignore[attr-defined]
     site = Path(app.runner.ran[-1][1][-1])  # type: ignore[attr-defined]
     site.mkdir(parents=True)
-    (site / "index.html").write_text("<p>drawn</p>")
+    (site / "index.html").write_text("<p>drawn</p>", encoding="utf-8")
     again = app.draw(snap)
     assert again.headers == first.headers and len(app.runner.ran) == 1  # type: ignore[attr-defined]
     assert app.site_file(f"{site.name}/index.html").body == "<p>drawn</p>"

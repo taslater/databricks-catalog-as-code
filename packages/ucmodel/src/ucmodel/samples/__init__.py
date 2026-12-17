@@ -58,7 +58,7 @@ UUID = re.compile(r"(?<![0-9a-f])[0-9a-f]{8}([-_])[0-9a-f]{4}(?:\1[0-9a-f]{4}){2
 
 
 def raw(name: str) -> dict:
-    return json.loads((HERE / f"{name}.raw.json").read_text())
+    return json.loads((HERE / f"{name}.raw.json").read_text(encoding="utf-8"))
 
 
 def model(name: str) -> dict[str, dict]:
@@ -67,7 +67,7 @@ def model(name: str) -> dict[str, dict]:
 
 def build(ws: Workspace, name: str = "roundtrip") -> None:
     """Run `<name>.sql` on the warehouse, one statement at a time."""
-    for statement in split_statements((HERE / f"{name}.sql").read_text()):
+    for statement in split_statements((HERE / f"{name}.sql").read_text(encoding="utf-8")):
         ws.sql(statement)
 
 

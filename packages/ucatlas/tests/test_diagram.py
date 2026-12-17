@@ -10,7 +10,7 @@ from html import escape
 
 import pytest
 
-from ucatlas import diagram
+from ucatlas import diagram, graphviz
 from ucatlas.diagram import DiagramError, dot_source, edges, lineage_source, svg, write_site
 from ucmodel import samples
 from ucmodel.lineage import Edge, Lineage
@@ -25,7 +25,7 @@ LINEAGE = Lineage(
     columns=[Edge("roundtrip.customers.customer_id", "roundtrip.customer_orders.customer_id",
                   SEEN),
              Edge("roundtrip.orders.order_id", "roundtrip.customer_orders.orders", SEEN)])
-HAS_DOT = shutil.which("dot") is not None
+HAS_DOT = graphviz.find("dot") is not None
 EDGE = re.compile(r'^  "([^"]+)"(?::"[cr]\d+":[ew])? -> "([^"]+)"(?::"[cr]\d+":[ew])? \[(.*)\];$',
                   re.MULTILINE)
 
@@ -193,13 +193,13 @@ def test_a_schema_no_lineage_reaches_has_no_graph(model):
 @pytest.mark.skipif(not HAS_DOT, reason="needs Graphviz's dot")
 def test_a_page_with_lineage_has_its_graph_and_where_columns_come_from(model, tmp_path):
     write_site(model, "ucstate_test", tmp_path, datetime(2026, 10, 31, tzinfo=UTC), LINEAGE)
-    page = (tmp_path / "roundtrip.html").read_text()
+    page = (tmp_path / "roundtrip.html").read_text(encoding="utf-8")
     assert page.count("<svg") == 2 and "<h2>Lineage</h2>" in page
     assert (tmp_path / "roundtrip.lineage.dot").exists()
     view = page[page.index('<h3 id="roundtrip.customer_orders">'):]
     assert '<a href="#roundtrip.orders"><code>roundtrip.orders.order_id</code></a>' in view
     write_site(model, "ucstate_test", tmp_path, datetime(2026, 10, 31, tzinfo=UTC), Lineage())
-    assert "No lineage recorded." in (tmp_path / "roundtrip.html").read_text()
+    assert "No lineage recorded." in (tmp_path / "roundtrip.html").read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(not HAS_DOT, reason="needs Graphviz's dot")
@@ -209,11 +209,11 @@ def test_the_site_has_an_index_and_a_page_per_schema(model, tmp_path):
     assert write_site(m, "ucstate_test", tmp_path, when) == ["crm", "roundtrip"]
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "crm.dot", "crm.html", "index.html", "roundtrip.dot", "roundtrip.html"]
-    index = (tmp_path / "index.html").read_text()
+    index = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "Read from ucstate_test at 2026-10-31 08:00 UTC." in index
     assert '<a href="roundtrip.html">roundtrip</a>' in index
     assert "2 tables, 1 view, 5 functions, 1 volume" in index
-    page = (tmp_path / "roundtrip.html").read_text()
+    page = (tmp_path / "roundtrip.html").read_text(encoding="utf-8")
     assert page.count("<svg") == 1 and "<?xml" not in page
     for name in ("roundtrip.orders", "roundtrip.order_lines", "roundtrip.customer_orders",
                  "roundtrip.add_tax", "roundtrip.landing"):
@@ -230,7 +230,7 @@ def test_a_schema_with_nothing_to_draw_says_so(model, tmp_path):
     for key in [k for k, o in model.items() if o["kind"] in ("table", "view")]:
         del model[key]
     write_site(model, "ucstate_test", tmp_path, datetime(2026, 10, 31, tzinfo=UTC))
-    page = (tmp_path / "roundtrip.html").read_text()
+    page = (tmp_path / "roundtrip.html").read_text(encoding="utf-8")
     assert "No tables or views." in page and "<svg" not in page
     assert not (tmp_path / "roundtrip.dot").exists()
 
