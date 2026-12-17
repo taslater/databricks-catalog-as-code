@@ -49,3 +49,11 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["packages/ucmodel/tests", "packages/ucstate/tests", "packages/ucatlas/tests"]
+# PEP 597: a text file or pipe opened without `encoding=` uses the locale's, which is not
+# UTF-8 on Windows. The warning is only raised under PYTHONWARNDEFAULTENCODING=1
+# (or `python -X warn_default_encoding`), which CI sets and AGENTS.md says to set.
+# Libraries we don't own are exempt; our own code is not.
+filterwarnings = [
+    "error::EncodingWarning",
+    "ignore::EncodingWarning:databricks",
+]

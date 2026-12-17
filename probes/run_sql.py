@@ -13,7 +13,7 @@ from ucmodel.workspace import SqlError, Workspace
 
 
 def run_file(ws: Workspace, path: Path, echo=print) -> None:
-    statements = split_statements(path.read_text())
+    statements = split_statements(path.read_text(encoding="utf-8"))
     for n, statement in enumerate(statements, 1):
         first = " ".join(statement.split())[:90]
         try:

@@ -44,7 +44,7 @@ def quota(client, metastore: str, kind: str) -> tuple[int | None, int | None, in
 
 def write(row: dict) -> None:
     LEDGER.parent.mkdir(exist_ok=True)
-    with LEDGER.open("a") as file:
+    with LEDGER.open("a", encoding="utf-8") as file:
         file.write(json.dumps(row) + "\n")
 
 
@@ -61,7 +61,7 @@ def pytest_collection_finish(session: pytest.Session) -> None:
         metastore = client.metastores.current().metastore_id or ""
     refused = []
     now = int(time.time() * 1000)
-    runs = ledger_runs(LEDGER.read_text()) if LEDGER.exists() else []
+    runs = ledger_runs(LEDGER.read_text(encoding="utf-8")) if LEDGER.exists() else []
     for kind, n in needed(live).items():
         used, limit, refreshed = quota(client, metastore, kind) if client else (None,) * 3
         verdict = judge(kind, n, used, limit, setting(kind, "reserve", os.environ),

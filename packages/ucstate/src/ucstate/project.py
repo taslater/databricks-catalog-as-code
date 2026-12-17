@@ -54,7 +54,7 @@ class Project:
         path = root / "project.yml"
         if not path.exists():
             raise ProjectError(f"{path} not found")
-        cfg = yaml.safe_load(path.read_text()) or {}
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         project = cls(
             root=root,
             schemas=list(cfg.get("schemas", [])),
@@ -91,10 +91,10 @@ class Project:
             return sha
         try:
             git = ["git", "-C", str(self.root)]
-            sha = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True,
+            sha = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, encoding="utf-8",
                                  check=True).stdout.strip()
             dirty = subprocess.run([*git, "status", "--porcelain", "--", "."],
-                                   capture_output=True, text=True, check=True).stdout.strip()
+                                   capture_output=True, encoding="utf-8", check=True).stdout.strip()
         except (OSError, subprocess.CalledProcessError):
             return None
         return sha + ("+dirty" if dirty else "")
@@ -126,7 +126,7 @@ class Project:
         return files
 
     def _load(self, path: Path, key: str, schema: str, problems: list[str]) -> SourceFile:
-        statements = split_statements(path.read_text())
+        statements = split_statements(path.read_text(encoding="utf-8"))
         rel = path.relative_to(self.root)
         if not statements:
             problems.append(f"{rel}: no statements")
@@ -140,7 +140,7 @@ class Project:
             elif not _names(head, key.split(":", 1)[1]):
                 problems.append(f"{rel}: the CREATE must name {key.split(':', 1)[1]}, "
                                 "as a two-part name for anything but a schema")
-        rebuildable = bool(REBUILDABLE.search(path.read_text()))
+        rebuildable = bool(REBUILDABLE.search(path.read_text(encoding="utf-8")))
         if rebuildable and not (key.startswith("table:") and _selects(statements[0])):
             problems.append(f"{rel}: only a CREATE TABLE ... AS SELECT can be rebuildable")
         return SourceFile(path=rel, key=key, schema=schema, statements=statements,

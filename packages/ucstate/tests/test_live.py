@@ -42,9 +42,9 @@ def paths(diffs) -> set[tuple[str, str]]:
 
 
 def edit(path: Path, old: str, new: str) -> None:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     assert old in text, f"{old!r} not in {path}"
-    path.write_text(text.replace(old, new))
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
@@ -76,7 +76,8 @@ def live(ws, project: Project) -> dict:
 
 def test_import_matches_the_committed_example(imported):
     def files(root):
-        return {str(p.relative_to(root)): p.read_text() for p in (root / "src").rglob("*.sql")}
+        return {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
+                for p in (root / "src").rglob("*.sql")}
     assert files(imported.root) == files(EXAMPLE)
 
 
@@ -95,7 +96,8 @@ def test_source_changes_are_reported(ws, imported, tmp_path):
          "  labels array<string>,\n  note STRING\n)")
     edit(src / "volumes/landing.sql",
          "GRANT READ VOLUME ON VOLUME roundtrip.landing TO `account users`;\n", "")
-    (src / "views/extra.sql").write_text("CREATE VIEW roundtrip.extra AS SELECT 1 AS one;\n")
+    (src / "views/extra.sql").write_text("CREATE VIEW roundtrip.extra AS SELECT 1 AS one;\n",
+        encoding="utf-8")
     (src / "functions/add_tax.sql").unlink()
     # Ignored by policy: an undeclared property, and a reformatted SQL body.
     edit(src / "tables/orders.sql", "  'delta.enableTypeWidening' = 'true',\n", "")

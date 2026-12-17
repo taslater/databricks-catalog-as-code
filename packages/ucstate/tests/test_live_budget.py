@@ -31,7 +31,7 @@ def item(scenario: Scenario | None) -> SimpleNamespace:
 
 
 def record(scenario: Scenario, inputs: str) -> None:
-    scenario.recording_path.write_text(json.dumps({"inputs": inputs}))
+    scenario.recording_path.write_text(json.dumps({"inputs": inputs}), encoding="utf-8")
 
 
 # Which scenarios run -------------------------------------------------------------------
@@ -238,12 +238,12 @@ def test_a_run_that_starts_is_written_to_the_ledger_and_ended_at_the_finish(
         monkeypatch, tmp_path):
     workspace(monkeypatch, tmp_path, used=0)
     conftest.pytest_collection_finish(session(0))  # type: ignore[arg-type]
-    start_line = json.loads(conftest.LEDGER.read_text())
+    start_line = json.loads(conftest.LEDGER.read_text(encoding="utf-8"))
     assert start_line | {"started": 0} == {
         "run": conftest.RUN, "host": "https://h", "metastore": "m1", "started": 0,
         "tables": 10, "volumes": 0}
     conftest.pytest_sessionfinish()
-    [run] = ledger_runs(conftest.LEDGER.read_text())
+    [run] = ledger_runs(conftest.LEDGER.read_text(encoding="utf-8"))
     assert run["ended"] >= run["started"]
 
 

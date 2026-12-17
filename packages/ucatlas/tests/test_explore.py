@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 
 import demo
-from ucatlas import explore, layout
+from ucatlas import explore, graphviz, layout
 from ucmodel.progress import Progress
 
-needs_dot = pytest.mark.skipif(shutil.which("dot") is None, reason="needs Graphviz")
+needs_dot = pytest.mark.skipif(graphviz.find("dot") is None, reason="needs Graphviz")
 TESTS = Path(__file__).parent
 
 
@@ -36,7 +36,8 @@ def run(script: str, seed: str, *args: str) -> subprocess.CompletedProcess:
     """`script` in a new Python with this hash seed, and this folder on its path."""
     path = os.pathsep.join(p for p in (str(TESTS), os.environ.get("PYTHONPATH")) if p)
     env = {**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": path}
-    return subprocess.run([sys.executable, "-c", script, *args], capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-c", script, *args], capture_output=True,
+        encoding="utf-8",
                           check=True, env=env)
 
 
@@ -129,10 +130,10 @@ def test_the_same_snapshot_gives_the_same_data_whatever_the_hash_seed():
 
 def test_sql_files_takes_files_and_folders(tmp_path):
     (tmp_path / "jobs" / "deep").mkdir(parents=True)
-    (tmp_path / "jobs" / "b.sql").write_text("SELECT 2")
-    (tmp_path / "jobs" / "deep" / "a.sql").write_text("SELECT 1")
-    (tmp_path / "jobs" / "notes.md").write_text("not SQL")
-    (tmp_path / "one.sql").write_text("SELECT 3")
+    (tmp_path / "jobs" / "b.sql").write_text("SELECT 2", encoding="utf-8")
+    (tmp_path / "jobs" / "deep" / "a.sql").write_text("SELECT 1", encoding="utf-8")
+    (tmp_path / "jobs" / "notes.md").write_text("not SQL", encoding="utf-8")
+    (tmp_path / "one.sql").write_text("SELECT 3", encoding="utf-8")
     got = explore.sql_files([tmp_path / "jobs", tmp_path / "one.sql"])
     assert got == [("b.sql", "SELECT 2"), ("deep/a.sql", "SELECT 1"), ("one.sql", "SELECT 3")]
 
@@ -149,10 +150,10 @@ def test_the_page_inlines_the_graph_and_text_cant_close_its_script(g, tmp_path, 
     monkeypatch.setattr(layout, "build", lambda nodes, edges, tries=None, progress=None: {})
     g = json.loads(json.dumps(g))
     node(g, "core.orders")["comment"] = "One row per order </script><b>bold</b>"
-    page = explore.write(g, tmp_path).read_text()
+    page = explore.write(g, tmp_path).read_text(encoding="utf-8")
     assert "/*GRAPH*/null" not in page
     assert "</script><b>" not in page
-    template = (explore.ASSETS / explore.PAGE).read_text()
+    template = (explore.ASSETS / explore.PAGE).read_text(encoding="utf-8")
     assert page.count("</script>") == template.count("</script>")  # the data added none
     assert node(inlined(page), "core.orders")["comment"].endswith("</script><b>bold</b>")
     # the libraries and their licenses go beside it, so it works offline
@@ -175,11 +176,11 @@ def test_the_libraries_the_page_loads_ship_with_it_as_their_notice_says():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_the_pages_script_parses(tmp_path):
-    page = (explore.ASSETS / explore.PAGE).read_text()
+    page = (explore.ASSETS / explore.PAGE).read_text(encoding="utf-8")
     script = page[page.rindex("<script>") + len("<script>"):page.rindex("</script>")]
 
     def parses(js: str) -> bool:
-        (tmp_path / "page.js").write_text(js)
+        (tmp_path / "page.js").write_text(js, encoding="utf-8")
         return subprocess.run(["node", "--check", str(tmp_path / "page.js")],
                               capture_output=True).returncode == 0
     assert not parses(script + "\nconst x = ;")  # the control: a syntax error is caught
@@ -217,7 +218,7 @@ def test_without_graphviz_the_error_says_how_to_get_it(monkeypatch):
 
 @pytest.mark.parametrize("tries", [None, 2])
 def test_the_layouts_count_is_every_try_they_make(g, tries):
-    if shutil.which("dot") is None:
+    if graphviz.find("dot") is None:
         pytest.skip("needs Graphviz")
     out = io.StringIO()
     L = layout.build(g["nodes"], explore.layout_edges(g), tries, Progress(out))
@@ -240,10 +241,10 @@ def test_reading_the_sql_counts_each_definition_and_file(snap):
 
 @pytest.fixture(scope="module")
 def built(g, tmp_path_factory):
-    if shutil.which("dot") is None:
+    if graphviz.find("dot") is None:
         pytest.skip("needs Graphviz")
     out = tmp_path_factory.mktemp("explorer")
-    return inlined(explore.write(g, out, tries=2).read_text())
+    return inlined(explore.write(g, out, tries=2).read_text(encoding="utf-8"))
 
 
 def test_every_arrangement_is_laid_out_at_build(built):

@@ -3,6 +3,22 @@
 All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- `ucatlas draw` on Windows: the `.dot` files and pages were written in the
+  locale's encoding (cp1252), so a comment with a character such as `—`
+  broke Graphviz's labels and no site was written. Every text file and pipe
+  is now read and written as UTF-8, and generated files with `\n` line
+  endings, in all three packages.
+- `ucatlas serve` passes POSIX paths to the commands it runs.
+
+### Changed
+
+- CI runs the tests on Windows too, and fails a text file opened without an
+  encoding on every platform.
+
 ## 0.1.0
 
 The first release that isn't a pre-release. `ucmodel` and `ucatlas` are

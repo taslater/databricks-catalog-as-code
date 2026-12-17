@@ -40,7 +40,7 @@ def entry(rid: str, kind: str, spec: dict[str, str]) -> str:
 def add_rename(root: Path, kind: str, spec: dict[str, str], rid: str | None = None) -> str:
     """Add a rename_table or rename_column entry to refactor.yml. Returns what was added."""
     path = root / "refactor.yml"
-    old = path.read_text() if path.exists() else ""
+    old = path.read_text(encoding="utf-8") if path.exists() else ""
     try:
         before = refactors(path)
     except (IntentError, yaml.YAMLError) as e:
@@ -64,7 +64,7 @@ def add_allowance(root: Path, kind: str, name: str) -> str:
     path = root / "project.yml"
     if not path.exists():
         raise ProjectError(f"{path} not found")
-    old = path.read_text()
+    old = path.read_text(encoding="utf-8")
     cfg = yaml.safe_load(old) or {}
     try:
         allowances([{kind: name}])
@@ -96,7 +96,7 @@ def add_allowance(root: Path, kind: str, name: str) -> str:
         text = "".join([*lines[:end], added, *lines[end:]])
 
     def ok() -> bool:
-        new = yaml.safe_load(path.read_text()) or {}
+        new = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         rest = {k: v for k, v in new.items() if k != "allow"}
         return (rest == {k: v for k, v in cfg.items() if k != "allow"}
                 and allowances(new.get("allow")) == before | {(kind, name.lower())})
@@ -107,14 +107,14 @@ def add_allowance(root: Path, kind: str, name: str) -> str:
 def _write_checked(path: Path, text: str, ok: Callable[[], bool], old: str) -> None:
     """Write `text`, and put the old contents back unless `ok()` holds afterwards."""
     existed = path.exists()
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8", newline="\n")
     try:
         good = ok()
     except (IntentError, yaml.YAMLError):
         good = False
     if not good:
         if existed:
-            path.write_text(old)
+            path.write_text(old, encoding="utf-8", newline="\n")
         else:
             path.unlink()
         raise ProjectError(f"adding the entry would leave {path.name} reading wrongly, so it "

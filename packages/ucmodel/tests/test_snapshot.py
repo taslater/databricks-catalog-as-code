@@ -38,9 +38,9 @@ def test_the_hash_is_of_the_contents(tmp_path):
 def test_an_edited_snapshot_is_refused(tmp_path):
     """The control: a file changed after it was taken must not load."""
     path = write(shop(), tmp_path)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     data["model"]["table:shop.orders"]["comment"] = "edited"
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(SnapshotError, match="changed after it was taken"):
         load(path)
 
@@ -52,7 +52,7 @@ def test_an_edited_snapshot_is_refused(tmp_path):
 ])
 def test_a_file_that_isnt_a_snapshot_is_refused(tmp_path, text, message):
     path = tmp_path / "x.json"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     with pytest.raises(SnapshotError, match=message):
         load(path)
 
