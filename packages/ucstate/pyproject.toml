@@ -1,6 +1,6 @@
 [project]
 name = "ucstate"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desired-state management for a Unity Catalog, from SQL source files"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,7 +20,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "ucmodel>=0.1.0a1,<0.2",
+    "ucmodel>=0.2.0,<0.3",
     "sqlglot>=30.27,<31",
     "pyyaml>=6",
 ]

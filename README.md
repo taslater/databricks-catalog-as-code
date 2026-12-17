@@ -2,7 +2,7 @@
 
 Look at a Databricks Unity Catalog, and manage it as SQL files in git.
 
-Status: 0.1.0. `ucmodel` and `ucatlas`, which only read a catalog, are beta;
+Status: 0.2.0. `ucmodel` and `ucatlas`, which only read a catalog, are beta;
 `ucstate`, which changes one, is alpha. All three have been tested only on
 Databricks Free Edition. Until 1.0, a minor version (0.2, 0.3) may change
 options and file formats.
