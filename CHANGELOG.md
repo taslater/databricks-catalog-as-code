@@ -5,6 +5,22 @@ All notable changes are listed here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- `ucmodel snapshot` and `ucatlas draw --catalog` require
+  `--lineage rest|warehouse|none`: lineage is no longer read over REST by
+  default. `rest` is the lineage API, about one call per table and one per
+  column. `warehouse` reads lineage, query history, the jobs and table
+  sizes from the system tables in a few queries, needs `--warehouse`, and
+  fails rather than falling back to the API. `none` reads no lineage.
+- `--warehouse` alone reads tags, grants and functions' names in queries;
+  query history and sizes now come only with `--lineage warehouse`.
+- `--no-lineage` still works, as a hidden alias for `--lineage none`.
+- The `ucatlas serve` form asks where lineage comes from and preselects
+  nothing.
+- CI runs the tests on Windows too, and fails a text file opened without an
+  encoding on every platform.
+
 ### Fixed
 
 - `ucatlas draw` on Windows: the `.dot` files and pages were written in the
@@ -13,11 +29,6 @@ All notable changes are listed here. The format follows
   is now read and written as UTF-8, and generated files with `\n` line
   endings, in all three packages.
 - `ucatlas serve` passes POSIX paths to the commands it runs.
-
-### Changed
-
-- CI runs the tests on Windows too, and fails a text file opened without an
-  encoding on every platform.
 
 ## 0.1.0
 

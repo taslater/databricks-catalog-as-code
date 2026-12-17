@@ -173,8 +173,16 @@ class App:
             for schema in re.split(r"[\s,]+", form.get("schemas", "").strip()):
                 if schema:
                     args += ["--schema", _need(NAME, schema, "schema")]
-            if not form.get("lineage"):
-                args.append("--no-lineage")
+            choice = form.get("lineage", "")
+            if choice not in ("rest", "warehouse", "none"):
+                raise Refused("choose where lineage comes from: rest, warehouse or none. "
+                              "The UI never picks one")
+            warehouse = form.get("warehouse", "").strip()
+            if choice == "warehouse" and not warehouse:
+                raise Refused("lineage from a warehouse needs a warehouse id")
+            if warehouse:
+                args += ["--warehouse", _need(CATALOG, warehouse, "warehouse")]
+            args += ["--lineage", choice]
             return "ucmodel", [*args, "-o", _rel(self.snapshots) + "/"], "/"
         back = "/preview?" + urlencode({"snapshot": form.get("snapshot", "")})
         values = form.get("args", "").split()
@@ -259,11 +267,19 @@ class App:
                 '<label>Catalog <input type="text" name="catalog" required></label>'
                 '<label>Schemas <input type="text" name="schemas" '
                 'placeholder="all but information_schema"></label>'
-                '<label><input type="checkbox" name="lineage" value="1" checked> lineage</label>'
+                '<label>Warehouse id <input type="text" name="warehouse" '
+                'placeholder="needed for lineage from a warehouse"></label>'
+                '<label>Lineage <select name="lineage" required>'
+                '<option value="" selected disabled>choose one</option>'
+                '<option value="rest">rest: about one call per table and per column, slow on '
+                "big schemas</option>"
+                '<option value="warehouse">warehouse: a few queries on the system tables, '
+                "needs a warehouse id</option>"
+                '<option value="none">none: no lineage</option></select></label>'
                 "<button>Take it</button></form>"
-                '<p class="dim">Runs <code>ucmodel snapshot</code>. It reads the catalog over '
-                "REST, with no warehouse: about three calls per table, and with lineage one more "
-                "per table and per column.</p>")
+                '<p class="dim">Runs <code>ucmodel snapshot</code>. Reading takes about three '
+                "calls per table over REST. With a warehouse id, tags and grants are read in a "
+                "few queries, and lineage too if you choose it from the warehouse.</p>")
         if not self.has_ucstate:
             project = "<p class=\"dim\">ucstate isn't installed, so there are no plan " \
                       "previews.</p>"

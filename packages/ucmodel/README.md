@@ -17,10 +17,13 @@ ucmodel diff OLDER.json NEWER.json --format markdown     # or json
 ```
 
 `snapshot` reads every schema but `information_schema`, or those named with
-`--schema`, and their lineage unless `--no-lineage`. Reading takes about
-two API calls per table, and lineage one more per table and per column.
-With `--warehouse ID`, tags, grants, functions' names and lineage come from
-five queries for the whole catalog, on `system.information_schema` and the
+`--schema`, and, as `--lineage` says, their lineage. `--lineage` has no
+default: `rest` reads it from the lineage API, one call per table and per
+column, which is slow on a big schema; `warehouse` reads it from the system
+tables and needs `--warehouse` and read access to `system.access`; `none`
+reads none. Reading takes about two API calls per table. With
+`--warehouse ID`, tags, grants and functions' names come from queries for
+the whole catalog, and with `--lineage warehouse`, lineage too, in five queries, on `system.information_schema` and the
 `system.access` lineage tables, and only the schemas' lists are read over
 REST. The model is the same either way. A query that fails falls back to
 REST, and says so. Three more queries read, from `system.query.history`, the

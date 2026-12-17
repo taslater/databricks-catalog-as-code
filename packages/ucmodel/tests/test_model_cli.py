@@ -42,13 +42,14 @@ class NoCatalogs(Workspace):
 
 
 def test_no_credentials_is_a_short_error_not_a_traceback(no_config, capsys):
-    assert cli.main(["snapshot", "--catalog", "ucstate_prod"]) == 2
+    assert cli.main(["snapshot", "--catalog", "ucstate_prod", "--lineage", "none"]) == 2
     assert capsys.readouterr().err.startswith("ucmodel: no Databricks credentials: pass --profile")
 
 
 def test_a_catalog_that_isnt_there_is_named(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(Workspace, "connect", connects_to(NoCatalogs))
-    assert cli.main(["snapshot", "--catalog", "nope", "-o", str(tmp_path)]) == 2
+    assert cli.main(["snapshot", "--catalog", "nope", "--lineage", "none",
+                     "-o", str(tmp_path)]) == 2
     assert capsys.readouterr().err == "ucmodel: catalog nope not found\n"
     assert not any(tmp_path.iterdir())
 
@@ -58,7 +59,7 @@ def test_snapshot_prints_the_path_and_what_it_holds(monkeypatch, capsys, tmp_pat
     monkeypatch.setattr(Workspace, "connect", connects_to(NoCatalogs))
     monkeypatch.setattr(cli, "take", lambda ws, catalog, schemas, **options: taken)
     assert cli.main(["--profile", "p", "snapshot", "--catalog", "ucstate_dev",
-                     "-o", f"{tmp_path}/"]) == 0
+                     "--lineage", "rest", "-o", f"{tmp_path}/"]) == 0
     out, err = capsys.readouterr()
     assert load(tmp_path / taken.file_name) == taken
     assert out == f"{tmp_path / taken.file_name}\n"
@@ -82,7 +83,7 @@ def test_snapshot_writes_each_step_to_stderr_and_only_the_path_to_stdout(monkeyp
                                                                         tmp_path):
     monkeypatch.setattr(Workspace, "connect", connects_to(Shop))
     assert cli.main(["--profile", "p", "snapshot", "--catalog", "ucstate_dev", "--schema", "shop",
-                     "-o", f"{tmp_path}/"]) == 0
+                     "--lineage", "rest", "-o", f"{tmp_path}/"]) == 0
     out, err = capsys.readouterr()
     assert out.count("\n") == 1 and out.startswith(str(tmp_path))
     started = [line.split(":")[0] for line in err.splitlines()[:-1] if " done in " not in line]
@@ -128,7 +129,7 @@ def test_a_snapshot_names_what_is_outside_the_model_by_its_type(monkeypatch, cap
     monkeypatch.setattr(Workspace, "connect", connects_to(NoCatalogs))
     monkeypatch.setattr(cli, "take", lambda ws, catalog, schemas, **options: taken)
     assert cli.main(["--profile", "p", "snapshot", "--catalog", "ucstate_test",
-                     "-o", f"{tmp_path}/"]) == 0
+                     "--lineage", "none", "-o", f"{tmp_path}/"]) == 0
     assert capsys.readouterr().err.startswith(
         f"{taken.describe()}: 1 materialized view, 1 metric view, 1 schema, 1 streaming table, "
         "1 table, 1 view; no lineage, read in ")
@@ -146,6 +147,35 @@ def test_a_snapshot_connects_with_the_warehouse_given(monkeypatch, tmp_path):
     asked: list = []
     monkeypatch.setattr(Workspace, "connect", connects_to(Shop, asked))
     assert cli.main(["--profile", "p", "-q", "snapshot", "--catalog", "ucstate_dev",
-                     "--schema", "shop", "--warehouse", "w1", "--no-lineage",
+                     "--schema", "shop", "--warehouse", "w1", "--lineage", "none",
                      "-o", f"{tmp_path}/"]) == 0
     assert asked == [("p", "w1")]
+
+
+def test_a_snapshot_with_no_lineage_choice_is_refused_before_any_connection(monkeypatch, capsys):
+    monkeypatch.setattr(Workspace, "connect", lambda *a: pytest.fail("connected"))
+    assert cli.main(["snapshot", "--catalog", "c"]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("ucmodel: choose where lineage comes from")
+    assert all(word in err for word in ("rest", "warehouse", "none", "one call per table"))
+
+
+def test_lineage_from_a_warehouse_without_one_is_refused(monkeypatch, capsys):
+    monkeypatch.setattr(Workspace, "connect", lambda *a: pytest.fail("connected"))
+    assert cli.main(["snapshot", "--catalog", "c", "--lineage", "warehouse"]) == 2
+    assert "needs a SQL warehouse" in capsys.readouterr().err
+
+
+def test_no_lineage_is_still_accepted_as_lineage_none(monkeypatch, tmp_path):
+    seen: list = []
+    taken = make("c", ["shop"], datetime(2026, 11, 1, tzinfo=UTC), samples.model("shop"))
+    monkeypatch.setattr(Workspace, "connect", connects_to(NoCatalogs))
+    monkeypatch.setattr(cli, "take", lambda ws, catalog, schemas, **o: seen.append(o) or taken)
+    assert cli.main(["--profile", "p", "-q", "snapshot", "--catalog", "c", "--no-lineage",
+                     "-o", f"{tmp_path}/"]) == 0
+    assert seen[0]["lineage_from"] == "none"
+    assert cli.main(["--profile", "p", "-q", "snapshot", "--catalog", "c", "--no-lineage",
+                     "--lineage", "rest", "-o", f"{tmp_path}/"]) == 2  # contradicts
+    assert cli.main(["--profile", "p", "-q", "snapshot", "--catalog", "c", "--lineage",
+                     "warehouse", "--warehouse", "w1", "-o", f"{tmp_path}/more/"]) == 0
+    assert seen[1]["lineage_from"] == "warehouse"
