@@ -83,7 +83,8 @@ Runner = Callable[[str, list[str]], Result]
 def run_tool(tool: str, args: list[str]) -> Result:
     """Run `tool args` as `python -m tool args`, with the same Python as this server."""
     start = time.monotonic()
-    done = subprocess.run([sys.executable, "-m", tool, *args], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-m", tool, *args], capture_output=True,
+        encoding="utf-8")
     return Result(shlex.join([tool, *args]), done.returncode, done.stdout, done.stderr,
                   time.monotonic() - start)
 
@@ -337,7 +338,8 @@ class App:
         if root not in path.parents or not path.is_file():
             return Response(404, _page("Not found", ""))
         kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        return Response(200, path.read_text(), {"Content-Type": f"{kind}; charset=utf-8"})
+        return Response(200, path.read_text(encoding="utf-8"),
+            {"Content-Type": f"{kind}; charset=utf-8"})
 
     def preview(self, name: str) -> str:
         path, s = self.snapshot(name)
@@ -349,7 +351,7 @@ class App:
         ran = _ran(result)
         if result.code not in (0, 1) or not out.exists():
             return _page("Plan preview", ran + _output(result))
-        plan = json.loads(out.read_text())
+        plan = json.loads(out.read_text(encoding="utf-8"))
         changes, blocked = plan["changes"], [c for c in plan["changes"] if c["blocked"]]
         head = (f"<h1>The spec, planned against {escape(s.describe())}</h1>{ran}"
                 f"<p>{len(changes)} change{'s' if len(changes) != 1 else ''}"
@@ -428,7 +430,7 @@ def profiles() -> dict[str, str]:
     path = Path(os.environ.get("DATABRICKS_CONFIG_FILE", "~/.databrickscfg")).expanduser()
     config = configparser.ConfigParser(default_section="\0", interpolation=None)
     try:
-        config.read(path)
+        config.read(path, encoding="utf-8")
     except configparser.Error:
         return {}
     return {name: config[name].get("host", "") for name in config.sections()}
@@ -451,9 +453,9 @@ def _table(value: str) -> str:
 def _rel(path: Path) -> str:
     """The path from the current folder, as the commands take it."""
     try:
-        return str(path.resolve().relative_to(Path.cwd().resolve()))
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 def _code(text: str) -> str:

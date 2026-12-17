@@ -180,7 +180,7 @@ class Scenario:
         shadow.apply(ws, CATALOG, self.sources("before"), log=quiet)
         seed = self.path / "seed.sql"
         if seed.exists():
-            for statement in split_statements(seed.read_text()):
+            for statement in split_statements(seed.read_text(encoding="utf-8")):
                 ws.sql(statement, catalog=CATALOG, schema=self.schema)
 
     def problems_after_apply(self, ws: Workspace, desired: dict,
@@ -206,7 +206,8 @@ class Scenario:
         seed = self.path / "seed.sql"
         statements = {side: {f.key: f.statements for f in self.sources(side)}
                       for side in ("before", "after")}
-        statements["seed"] = {"seed": split_statements(seed.read_text()) if seed.exists() else []}
+        statements["seed"] = {"seed": split_statements(seed.read_text(encoding="utf-8"))
+                              if seed.exists() else []}
         text = json.dumps(statements, sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()
 
@@ -216,7 +217,7 @@ class Scenario:
 
     def recording(self) -> dict | None:
         path = self.recording_path
-        return json.loads(path.read_text()) if path.exists() else None
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
     def record(self, after: dict, before: dict, fresh: Plan, result: Plan) -> None:
         """Save what a passing live run read, unless a recording of the same inputs exists.
@@ -237,10 +238,12 @@ class Scenario:
             # Kept for a look, and ignored by git: a live run costs tables.
             rejected = self.path / "recorded.rejected.json"
             rejected.write_text(json.dumps({**data, "live_plans": [fresh.text(), result.text()],
-                                            "replayed_plans": replayed}, indent=1) + "\n")
+                                            "replayed_plans": replayed}, indent=1) + "\n",
+                                                encoding="utf-8")
             raise AssertionError("the recording replays to a different plan from the live "
                                  f"run's; both are in {rejected}")
-        self.recording_path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+        self.recording_path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n",
+            encoding="utf-8")
 
     def replay(self, recorded: dict) -> tuple[Plan, Plan]:
         """Checks 1 and 2's plans, from empty and from before/, made from a recording."""
@@ -292,7 +295,7 @@ def check_plan(result: Plan, expect: dict) -> list[str]:
 
 def load(name: str) -> Scenario:
     path = ROOT / name
-    return Scenario(name, path, yaml.safe_load((path / "expect.yml").read_text()))
+    return Scenario(name, path, yaml.safe_load((path / "expect.yml").read_text(encoding="utf-8")))
 
 
 def all_scenarios() -> list[Scenario]:

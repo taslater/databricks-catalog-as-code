@@ -137,10 +137,11 @@ def test_a_recording_goes_stale_when_what_it_was_built_from_changes(tmp_path):
     scenario = copy_of("add_check", tmp_path)
     unchanged = scenario.inputs()
     assert unchanged == load("add_check").inputs()
-    (scenario.path / "seed.sql").write_text("INSERT INTO t VALUES (-1);\n")
+    (scenario.path / "seed.sql").write_text("INSERT INTO t VALUES (-1);\n", encoding="utf-8")
     seeded = scenario.inputs()
     table = next((scenario.path / "before" / "src").rglob("*.sql"))
-    table.write_text(table.read_text() + "\nCOMMENT ON TABLE t IS 'x';\n")
+    table.write_text(table.read_text(encoding="utf-8") + "\nCOMMENT ON TABLE t IS 'x';\n",
+        encoding="utf-8")
     assert len({unchanged, seeded, scenario.inputs()}) == 3
 
 

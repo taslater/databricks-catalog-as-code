@@ -46,6 +46,13 @@ uv run --with pyright pyright
 uv run pytest -q
 ```
 
+Set `PYTHONWARNDEFAULTENCODING=1` when you run the tests, as CI does: with
+`error::EncodingWarning` in `pyproject.toml`, a text file or pipe opened without
+`encoding="utf-8"` then fails. Windows' locale encoding is not UTF-8, and
+the site and its Graphviz files must be. Pass `encoding="utf-8"` to `read_text`,
+`write_text`, `open` and `subprocess.run(text=...)`, and `newline="\n"` to files
+we generate. CI runs the tests on Windows as well as Linux.
+
 Run all of these before a pull request. `uv run pytest packages/ucatlas` runs
 one package. The `ucatlas` tests that run `dot` skip without Graphviz.
 

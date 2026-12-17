@@ -22,7 +22,7 @@ def test_render_reproduces_the_committed_example(name):
     """examples/<name>/src is exactly what `ucstate import` writes for the sample."""
     files = render(samples.model(name))
     example = EXAMPLES / name
-    committed = {str(p.relative_to(example)): p.read_text()
+    committed = {p.relative_to(example).as_posix(): p.read_text(encoding="utf-8")
                  for p in sorted((example / "src").rglob("*.sql"))}
     assert files == committed
 

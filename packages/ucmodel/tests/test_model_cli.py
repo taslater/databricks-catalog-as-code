@@ -19,7 +19,7 @@ def no_config(monkeypatch, tmp_path):
     for name in [n for n in os.environ if n.startswith("DATABRICKS_")]:
         monkeypatch.delenv(name)
     config = tmp_path / "databrickscfg"
-    config.write_text("[someone]\nhost = https://example.cloud.databricks.com\n")
+    config.write_text("[someone]\nhost = https://example.cloud.databricks.com\n", encoding="utf-8")
     monkeypatch.setenv("DATABRICKS_CONFIG_FILE", str(config))
 
 
@@ -117,7 +117,8 @@ def test_diff_exits_0_when_nothing_changed_1_when_something_did(tmp_path, capsys
 def test_diff_of_an_edited_snapshot_is_refused(tmp_path, capsys):
     path = write(make("ucstate_dev", ["shop"], datetime(2026, 11, 1, tzinfo=UTC),
                       samples.model("shop")), tmp_path)
-    path.write_text(path.read_text().replace("One row per customer", "One row per client"))
+    path.write_text(path.read_text(encoding="utf-8").replace("One row per customer",
+        "One row per client"), encoding="utf-8")
     assert cli.main(["diff", str(path), str(path)]) == 2
     assert "changed after it was taken" in capsys.readouterr().err
 
