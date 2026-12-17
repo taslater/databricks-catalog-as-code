@@ -10,7 +10,7 @@ from databricks.sdk.errors import NotFound
 from saved import SavedWorkspace
 from ucmodel import bulk, reader, samples
 from ucmodel.progress import Progress
-from ucmodel.snapshot import take
+from ucmodel.snapshot import SnapshotError, take
 from ucmodel.workspace import SqlError, Workspace
 
 SAMPLES = ["shop", "roundtrip", "probe_lineage", "kinds"]
@@ -201,29 +201,51 @@ class Kinds(SavedWorkspace):
 def test_a_snapshot_with_a_warehouse_is_the_snapshot_over_rest():
     rest_only, with_warehouse = Kinds(), Kinds()
     rest_only.warehouse_id = None
-    assert (take(with_warehouse, "ucstate_test", ["kinds"]).model
-            == take(rest_only, "ucstate_test", ["kinds"]).model == samples.model("kinds"))
+    assert (take(with_warehouse, "ucstate_test", ["kinds"], lineage_from="warehouse").model
+            == take(rest_only, "ucstate_test", ["kinds"], lineage_from="rest").model
+            == samples.model("kinds"))
     assert len(with_warehouse.statements) == 10  # with one naming the two pipelines
 
 
-def test_a_query_that_fails_falls_back_to_rest_and_says_so():
+def test_a_query_that_fails_falls_back_to_rest_for_tags_and_says_so():
     ws, out = Kinds(refuse=True), io.StringIO()
-    s = take(ws, "ucstate_test", ["kinds"], progress=Progress(out, live=False))
+    s = take(ws, "ucstate_test", ["kinds"], lineage_from="rest", progress=Progress(out, live=False))
     assert s.model == samples.model("kinds")
-    notes = [line for line in out.getvalue().splitlines()
-             if "over REST" in line or "no query history" in line]
+    notes = [line for line in out.getvalue().splitlines() if "over REST" in line]
     assert notes == [
         "reading tags, grants and functions over REST: information_schema can't be read: "
-        "[INSUFFICIENT_PERMISSIONS] not for you",
-        "reading lineage over REST: the system tables can't be read: "
-        "[INSUFFICIENT_PERMISSIONS] not for you",
-        "no query history: it can't be read: [INSUFFICIENT_PERMISSIONS] not for you"]
+        "[INSUFFICIENT_PERMISSIONS] not for you"]
+    assert not any("_lineage" in q for q in ws.statements)
+
+
+def test_lineage_from_a_warehouse_that_cant_be_read_is_an_error_not_a_slow_fallback():
+    ws = Kinds(refuse=True)
+    with pytest.raises(SnapshotError, match="can't be read: .*INSUFFICIENT_PERMISSIONS.*rest"):
+        take(ws, "ucstate_test", ["kinds"], lineage_from="warehouse")
+
+
+def test_lineage_from_a_warehouse_needs_one_and_a_choice_is_needed():
+    ws = Kinds()
+    ws.warehouse_id = None
+    with pytest.raises(SnapshotError, match="--lineage warehouse needs a SQL warehouse"):
+        take(ws, "ucstate_test", ["kinds"], lineage_from="warehouse")
+    with pytest.raises(SnapshotError, match="(?s)rest .*warehouse .*none"):
+        take(ws, "ucstate_test", ["kinds"], lineage_from="x")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        take(ws, "ucstate_test", ["kinds"])  # type: ignore[call-arg]
+
+
+def test_a_warehouse_with_rest_lineage_reads_only_tags_grants_and_functions():
+    ws = Kinds()
+    s = take(ws, "ucstate_test", ["kinds"], lineage_from="rest")
+    assert len(ws.statements) == 3 and s.lineage is not None and s.lineage.writes is None
+    assert take(Kinds(), "ucstate_test", ["kinds"], lineage_from="none").lineage is None
 
 
 def test_without_a_warehouse_no_statement_runs():
     ws = Kinds()
     ws.warehouse_id = None
-    take(ws, "ucstate_test", ["kinds"])
+    take(ws, "ucstate_test", ["kinds"], lineage_from="rest")
     assert ws.statements == []
 
 
@@ -284,14 +306,14 @@ def test_a_snapshot_keeps_query_history_in_its_lineage(tmp_path):
     ws = Kinds()
     ws.history[bulk.WRITES] = [write_row("orders", "INSERT INTO kinds.orders SELECT 1",
                                          "2026-11-04T17:00:00Z")]
-    s = take(ws, "ucstate_test", ["kinds"])
+    s = take(ws, "ucstate_test", ["kinds"], lineage_from="warehouse")
     assert s.lineage is not None and s.lineage.writes and s.lineage.uses == []
     assert load(write(s, tmp_path / "s.json")).lineage == s.lineage
 
 
 def test_without_history_a_snapshots_lineage_is_as_before(tmp_path):
     from ucmodel.snapshot import load, write
-    s = take(Kinds(), "ucstate_test", ["kinds"], with_history=False)
+    s = take(Kinds(), "ucstate_test", ["kinds"], lineage_from="warehouse", with_history=False)
     assert s.lineage is not None and s.lineage.writes is None
     assert not {"writes", "uses", "queries", "jobs"} & set(s.lineage.to_json())
     assert load(write(s, tmp_path / "s.json")).lineage == s.lineage
@@ -426,7 +448,7 @@ def test_a_snapshot_keeps_sizes_queries_and_jobs(tmp_path):
          "people": "1", "last": "2026-11-04T17:00:00Z"}]
     ws.jobs = {"11": {"settings": {"tasks": [{"task_key": "daily", "notebook_task": {
         "notebook_path": "/Shared/daily"}}]}}}
-    s = take(ws, "ucstate_test", ["kinds"])
+    s = take(ws, "ucstate_test", ["kinds"], lineage_from="warehouse")
     assert s.lineage is not None
     assert s.lineage.writes and s.lineage.writes[0].source["task_key"] == "daily"
     assert [z.target for z in s.lineage.sizes or []] == ["kinds.orders"]

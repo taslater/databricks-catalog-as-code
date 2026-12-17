@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
-from ucmodel import lineage, reader
-from ucmodel.normalise import normalise
+from ucmodel import lineage
 from ucmodel.progress import Progress
-from ucmodel.snapshot import SnapshotError, load, within
+from ucmodel.snapshot import LINEAGE_CHOICES, LINEAGE_HELP, SnapshotError, load, take, within
 from ucmodel.workspace import NoCredentials, Workspace
 
 from .diagram import DiagramError, write_site
@@ -39,8 +38,17 @@ def main(argv: list[str] | None = None) -> int:
                         "but information_schema, or every schema in the snapshot)")
     p.add_argument("-o", "--out", type=Path, default=Path("site"),
                    help="the folder to write the site to (default: site)")
+    p.add_argument("--lineage", choices=LINEAGE_CHOICES, metavar="{rest,warehouse,none}",
+                   help="with --catalog, where lineage comes from, with no default. rest: the "
+                        "lineage API, about one call per table plus one per column, slow on big "
+                        "schemas. warehouse: a few queries on the system tables, needs "
+                        "--warehouse and read access to system.access. none: no lineage")
+    p.add_argument("--warehouse", metavar="ID",
+                   help="with --catalog, a SQL warehouse, to read tags, grants and functions in "
+                        "a few queries. With --lineage warehouse it also reads lineage")
     p.add_argument("--no-lineage", action="store_true",
-                   help="skip lineage, which takes one API call per column")
+                   help="with --snapshot, leave out the lineage the snapshot holds. With "
+                        "--catalog, the same as --lineage none")
 
     p = sub.add_parser("explore", help="write an interactive explorer of a snapshot: lineage, "
                                        "keys and structure across every schema")
@@ -74,22 +82,25 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_explore(args)
         if args.snapshot:
             return draw_snapshot(args)
-        return cmd_draw(Workspace.connect(args.profile), args)
+        if args.no_lineage and args.lineage in (None, "none"):
+            args.lineage = "none"
+        if args.lineage is None:
+            raise NotThere(LINEAGE_HELP)
+        if args.lineage == "warehouse" and not args.warehouse:
+            raise NotThere("--lineage warehouse needs a SQL warehouse: pass --warehouse ID")
+        return cmd_draw(Workspace.connect(args.profile, args.warehouse), args)
     except (NoCredentials, NotThere, DiagramError, SnapshotError, LayoutError, OSError) as e:
         print(f"ucatlas: {e}", file=sys.stderr)
         return 2
 
 
 def cmd_draw(ws: Workspace, args: argparse.Namespace) -> int:
-    if ws.catalog(args.catalog) is None:
-        raise NotThere(f"catalog {args.catalog} not found")
-    raw = reader.read(ws, args.catalog, args.schema or reader.schemas(ws, args.catalog),
-                      args.progress)
-    if missing := [name for name, schema in raw["schemas"].items() if schema is None]:
-        raise NotThere(f"schema {', '.join(missing)} not found in {args.catalog}")
-    model = normalise(raw)
-    found = None if args.no_lineage else lineage.read(ws, args.catalog, model, args.progress)
-    return _write(model, args.catalog, args.out, datetime.now(UTC), found, args.progress)
+    try:
+        s = take(ws, args.catalog, args.schema, lineage_from=args.lineage, with_history=False,
+                 progress=args.progress)
+    except SnapshotError as e:
+        raise NotThere(str(e)) from e
+    return _write(s.model, args.catalog, args.out, s.taken_at, s.lineage, args.progress)
 
 
 def cmd_explore(args: argparse.Namespace) -> int:
@@ -109,8 +120,8 @@ def cmd_explore(args: argparse.Namespace) -> int:
           f"{c['column edges']} column edges{gaps}. To look at it:\n"
           f"  python3 -m http.server --bind 127.0.0.1 --directory {args.out} 8000")
     if not s.lineage:
-        print("The snapshot has no lineage, so edges come from SQL only: take one without "
-              "--no-lineage to add what ran.")
+        print("The snapshot has no lineage, so edges come from SQL only: take one with "
+              "--lineage rest or warehouse to add what ran.")
     return 0
 
 

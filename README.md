@@ -20,11 +20,14 @@ into reports and drawings. The spec reaches a catalog only through
 `ucstate apply`. Nothing writes the spec from a catalog except
 `ucstate import`, which starts a project.
 
-A snapshot is read over REST, with no SQL warehouse. Reading takes about two
-API calls per table, and lineage takes one more per table and per column, so
-a catalog is read once and looked at from the file as often as needed. Given
-a warehouse, a snapshot reads tags, grants and lineage for the whole catalog
-in a few queries instead, and lists each schema over REST.
+A snapshot is read over REST. Reading takes about two API calls per table.
+Lineage is a choice with no default: `--lineage rest` takes one more call per
+table and per column, which is slow on a big schema; `--lineage warehouse`
+reads it in a few queries on the system tables, and needs a SQL warehouse and
+read access to `system.access`; `--lineage none` skips it. A catalog is read
+once and looked at from the file as often as needed. Given a warehouse, a
+snapshot also reads tags, grants and functions' names for the whole catalog
+in a few queries, and lists each schema over REST.
 Comparing two snapshots takes a moment and no workspace. A snapshot file
 holds a hash of its contents, and the tools refuse one that was edited.
 
@@ -141,21 +144,25 @@ uv run ucstate --help
 
 ## Looking: snapshots, reports and diagrams
 
-You need a Databricks workspace and a Databricks CLI profile for it. No SQL
-warehouse is needed. The commands below use the profile `my-profile`.
+You need a Databricks workspace and a Databricks CLI profile for it. A SQL
+warehouse is optional, and makes a snapshot faster. The commands below use
+the profile `my-profile`.
 
 ```bash
-uv run ucmodel --profile my-profile snapshot --catalog my_dev
+uv run ucmodel --profile my-profile snapshot --catalog my_dev --lineage rest
 uv run ucmodel diff snapshots/OLDER.json snapshots/NEWER.json
 uv run ucatlas draw --snapshot snapshots/NEWER.json -o site
 uv run ucatlas explore --snapshot snapshots/NEWER.json --sql jobs/ -o explorer
 ```
 
 - `snapshot` writes `snapshots/<catalog>-<time>-<hash>.json` and prints its
-  path. `--schema` reads only the schemas named, and `--no-lineage` skips
-  lineage. `--warehouse ID` reads tags, grants, functions' names and lineage
-  with five queries on that SQL warehouse; it reads the same model, and
-  falls back to REST for what it can't query. It also reads, from query
+  path. `--schema` reads only the schemas named. `--lineage` is required, so
+  you always choose: `rest` (the lineage API: one call per table and per
+  column), `warehouse` (queries on the system tables) or `none`.
+  `--warehouse ID` reads tags, grants and functions' names in a few queries
+  on that SQL warehouse, with any `--lineage`; it reads the same model, and
+  falls back to REST for what it can't query. `--lineage warehouse` needs it,
+  and fails rather than falling back to the slow API. It also reads, from query
   history, the statements that wrote each object, how often each was
   read, the queries that join objects, and the jobs the statements ran
   from, with their tasks; and each table's size from the storage metrics.

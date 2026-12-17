@@ -8,7 +8,7 @@ Three Python packages in one uv workspace, under `packages/`:
 
 | Package | Does |
 | --- | --- |
-| `ucmodel` | Reads a Unity Catalog over REST into a normalised model, compiles source DDL into the same model, and compares two models. Takes snapshots and reports on them (`ucmodel` command). No warehouse needed; `snapshot --warehouse` reads tags, grants and lineage in a few queries |
+| `ucmodel` | Reads a Unity Catalog over REST into a normalised model, compiles source DDL into the same model, and compares two models. Takes snapshots and reports on them (`ucmodel` command). No warehouse needed; `snapshot --lineage` is a required choice (rest, warehouse, none); `--warehouse` reads tags and grants in a few queries, and with `--lineage warehouse` lineage too |
 | `ucstate` | Plans and applies the changes that bring a catalog to its SQL source files (`ucstate` command) |
 | `ucatlas` | Draws a catalog or a snapshot as a static site of ER diagrams and lineage graphs, writes an interactive explorer of a snapshot, and serves a local UI over the commands (`ucatlas` command). Needs Graphviz |
 

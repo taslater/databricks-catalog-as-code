@@ -74,7 +74,8 @@ What `ucmodel/lineage.py` handles:
   until there is an edge to a notebook, job or path to test against.
 - **Column lineage costs one call per column.** The calls run 8 at a time,
   and a site for a schema with 26 columns took about 9 seconds.
-  `ucatlas draw --no-lineage` skips it.
+  `ucatlas draw --lineage warehouse --warehouse ID` reads it in a few queries
+  instead, and `--lineage none` skips it; `draw --catalog` makes you choose.
 
 Lineage only shows what has run. A catalog whose tables nothing writes
 between has only its views' edges. A small workload of `INSERT ... SELECT`

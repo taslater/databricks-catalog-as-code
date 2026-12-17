@@ -80,14 +80,21 @@ def names(where):
 
 
 def test_a_snapshot_needs_a_profile_someone_chose(app):
-    form = {"catalog": "ucstate_dev", "schemas": "shop, sales", "lineage": "1"}
+    form = {"catalog": "ucstate_dev", "schemas": "shop, sales", "lineage": "rest"}
     with pytest.raises(Refused, match="never picks one"):
         app.command("snapshot", form)
     assert app.command("snapshot", {**form, "profile": "DEFAULT"})[:2] == ("ucmodel", [
         "--profile", "DEFAULT", "snapshot", "--catalog", "ucstate_dev", "--schema", "shop",
-        "--schema", "sales", "-o", "snapshots/"])
-    assert app.command("snapshot", {**form, "profile": "dev", "lineage": ""})[1][-3] == (
-        "--no-lineage")
+        "--schema", "sales", "--lineage", "rest", "-o", "snapshots/"])
+    assert app.command("snapshot", {**form, "profile": "dev", "lineage": "none"})[1][-4:-1] == (
+        ["--lineage", "none", "-o"])
+    warehoused = {**form, "profile": "dev", "lineage": "warehouse", "warehouse": "abc123"}
+    assert app.command("snapshot", warehoused)[1][-6:-2] == [
+        "--warehouse", "abc123", "--lineage", "warehouse"]
+    for bad in ({"lineage": ""}, {"lineage": "1"}, {"lineage": "warehouse"},
+                {"lineage": "rest", "warehouse": "a b; rm"}):  # no choice, or an unsafe id
+        with pytest.raises(Refused):
+            app.command("snapshot", {**form, "profile": "dev", **bad})
 
 
 @pytest.mark.parametrize("action, args", [
@@ -129,7 +136,9 @@ def test_the_home_page_lists_snapshots_newest_first_and_no_profile_is_chosen(app
     first, second = names(where)[1], names(where)[0]
     assert page.index(first) < page.index(second)
     assert '<option value="" selected disabled>choose one</option>' in page
-    assert page.count("selected") == 1
+    assert page.count('<option value="" selected disabled>choose one</option>') == 2  # + lineage
+    assert page.count("selected") == 2  # and no lineage choice is made for the user
+    assert 'name="lineage"' in page and "checked" not in page
     assert "dev (https://b.example.com)" in page
 
 
