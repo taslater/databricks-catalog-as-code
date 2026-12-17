@@ -3,7 +3,11 @@
 All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.2.0
+
+`ucmodel snapshot` and `ucatlas draw --catalog` now ask where lineage comes
+from, and the tools write UTF-8 on every platform. The three packages move
+to 0.2.0 together; `ucatlas` and `ucstate` need `ucmodel` 0.2.
 
 ### Changed
 

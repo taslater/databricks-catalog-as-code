@@ -2,7 +2,7 @@
 # its own pyproject.toml, and only ucmodel is shared (README.md, Packages).
 [project]
 name = "uc-dev"
-version = "0.1.0"
+version = "0.2.0"
 description = "Development environment for ucmodel, ucstate and ucatlas"
 requires-python = ">=3.11"
 dependencies = [
