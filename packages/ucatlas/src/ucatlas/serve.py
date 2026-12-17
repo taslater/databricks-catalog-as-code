@@ -437,9 +437,9 @@ def _table(value: str) -> str:
 def _rel(path: Path) -> str:
     """The path from the current folder, as the commands take it."""
     try:
-        return str(path.resolve().relative_to(Path.cwd().resolve()))
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 def _code(text: str) -> str:

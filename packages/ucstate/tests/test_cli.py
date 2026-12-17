@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 from pathlib import Path
 
 import pytest
@@ -196,7 +197,7 @@ def test_a_transition_drafts_from_a_snapshot(offline, capsys):
     text = orders.read_text(encoding="utf-8")
     orders.write_text(text.replace("order_id BIGINT", "order_id INT"), encoding="utf-8")
     assert main(["--project", str(project), "plan", "--against", str(snap)]) == 1
-    assert (f"ucstate transition --object table:roundtrip.orders --against {snap}"
+    assert (f"ucstate transition --object table:roundtrip.orders --against {shlex.quote(str(snap))}"
             in capsys.readouterr().out)
     assert main(["--project", str(project), "transition", "--object", "roundtrip.orders",
                  "--against", str(snap), "--id", "narrow"]) == 0

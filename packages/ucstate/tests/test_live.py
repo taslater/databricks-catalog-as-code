@@ -76,7 +76,7 @@ def live(ws, project: Project) -> dict:
 
 def test_import_matches_the_committed_example(imported):
     def files(root):
-        return {str(p.relative_to(root)): p.read_text(encoding="utf-8")
+        return {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
                 for p in (root / "src").rglob("*.sql")}
     assert files(imported.root) == files(EXAMPLE)
 

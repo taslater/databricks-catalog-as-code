@@ -22,11 +22,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
       - run: uv sync --locked
-      # For ucatlas's tests, which skip without Graphviz.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz
+      # For ucatlas's tests, which skip without Graphviz. Not --no-install-recommends: the
+      # layout engines (neato) are in a plugin package that Graphviz only recommends.
+      - run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Graphviz has neato
+        run: dot -Kneato -V
       - run: uv run ruff check
       - run: uv run mypy
-      - run: uv run pytest -q
+      - run: uv run pytest -q -rfE
 
   # The same tests on Windows, whose locale encoding (cp1252) is not UTF-8. PYTHONUTF8 is
   # left unset on purpose: the runner's default is what a user's machine has. Lint and
@@ -44,6 +47,10 @@ jobs:
           choco install graphviz -y --no-progress
           "C:\Program Files\Graphviz\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       # Fail here, not by skipping, if the install put `dot` somewhere ucatlas doesn't look.
-      - name: Graphviz is found
-        run: uv run python -c "from ucatlas import graphviz; p = graphviz.find('dot'); print(p); assert p"
-      - run: uv run pytest -q -rs
+      - name: Graphviz is found, with neato
+        run: |
+          uv run python -c "from ucatlas import graphviz; p = graphviz.find('dot'); print(p); assert p"
+          & "C:\Program Files\Graphviz\bin\dot.exe" -c
+          & "C:\Program Files\Graphviz\bin\dot.exe" -Kneato -V
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - run: uv run pytest -q -rfEs
