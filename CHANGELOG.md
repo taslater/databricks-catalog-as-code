@@ -3,6 +3,22 @@
 All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Changed
+
+- `ucmodel snapshot` and `ucatlas draw --catalog` require
+  `--lineage rest|warehouse|none`: lineage is no longer read over REST by
+  default. `rest` is the lineage API, about one call per table and one per
+  column. `warehouse` reads lineage, query history, the jobs and table
+  sizes from the system tables in a few queries, needs `--warehouse`, and
+  fails rather than falling back to the API. `none` reads no lineage.
+- `--warehouse` alone reads tags, grants and functions' names in queries;
+  query history and sizes now come only with `--lineage warehouse`.
+- `--no-lineage` still works, as a hidden alias for `--lineage none`.
+- The `ucatlas serve` form asks where lineage comes from and preselects
+  nothing.
+
 ## 0.1.0
 
 The first release that isn't a pre-release. `ucmodel` and `ucatlas` are

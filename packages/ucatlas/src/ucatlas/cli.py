@@ -82,7 +82,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_explore(args)
         if args.snapshot:
             return draw_snapshot(args)
-        if args.no_lineage and args.lineage in (None, "none"):
+        if args.no_lineage:
+            if args.lineage not in (None, "none"):
+                raise NotThere("--no-lineage means --lineage none, which --lineage "
+                               f"{args.lineage} contradicts")
             args.lineage = "none"
         if args.lineage is None:
             raise NotThere(LINEAGE_HELP)

@@ -177,3 +177,10 @@ def test_drawing_a_catalog_needs_a_lineage_choice_and_a_warehouse_for_warehouse(
     assert cli.main(["draw", "--catalog", "c", "--lineage", "warehouse", "-o", str(tmp_path)]) == 2
     assert "needs a SQL warehouse" in capsys.readouterr().err
     assert not any(tmp_path.iterdir())
+
+
+def test_drawing_a_catalog_refuses_no_lineage_with_another_choice(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(Workspace, "connect", lambda *a: pytest.fail("connected"))
+    assert cli.main(["draw", "--catalog", "c", "--no-lineage", "--lineage", "rest",
+                     "-o", str(tmp_path)]) == 2
+    assert "contradicts" in capsys.readouterr().err
