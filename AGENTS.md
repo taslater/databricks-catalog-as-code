@@ -8,7 +8,7 @@ Three Python packages in one uv workspace, under `packages/`:
 
 | Package | Does |
 | --- | --- |
-| `ucmodel` | Reads a Unity Catalog over REST into a normalised model, compiles source DDL into the same model, and compares two models. Takes snapshots and reports on them (`ucmodel` command). No warehouse needed; `snapshot --warehouse` reads tags, grants and lineage in a few queries |
+| `ucmodel` | Reads a Unity Catalog over REST into a normalised model, compiles source DDL into the same model, and compares two models. Takes snapshots and reports on them (`ucmodel` command). No warehouse needed; `snapshot --lineage` is a required choice (rest, warehouse, none); `--warehouse` reads tags and grants in a few queries, and with `--lineage warehouse` lineage too |
 | `ucstate` | Plans and applies the changes that bring a catalog to its SQL source files (`ucstate` command) |
 | `ucatlas` | Draws a catalog or a snapshot as a static site of ER diagrams and lineage graphs, writes an interactive explorer of a snapshot, and serves a local UI over the commands (`ucatlas` command). Needs Graphviz |
 
@@ -45,6 +45,13 @@ uv run mypy
 uv run --with pyright pyright
 uv run pytest -q
 ```
+
+Set `PYTHONWARNDEFAULTENCODING=1` when you run the tests, as CI does: with
+`error::EncodingWarning` in `pyproject.toml`, a text file or pipe opened without
+`encoding="utf-8"` then fails. Windows' locale encoding is not UTF-8, and
+the site and its Graphviz files must be. Pass `encoding="utf-8"` to `read_text`,
+`write_text`, `open` and `subprocess.run(text=...)`, and `newline="\n"` to files
+we generate. CI runs the tests on Windows as well as Linux.
 
 Run all of these before a pull request. `uv run pytest packages/ucatlas` runs
 one package. The `ucatlas` tests that run `dot` skip without Graphviz.

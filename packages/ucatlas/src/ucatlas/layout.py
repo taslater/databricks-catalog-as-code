@@ -86,7 +86,8 @@ def _run(engine: str, source: str, *args: str) -> dict:
     exe = graphviz.find(engine)
     if exe is None:
         raise LayoutError(graphviz.missing(engine))
-    done = subprocess.run([exe, "-Tjson", *args], input=source, capture_output=True, text=True)
+    done = subprocess.run([exe, "-Tjson", *args], input=source, capture_output=True,
+        encoding="utf-8")
     if done.returncode:
         raise LayoutError(f"{engine}: {done.stderr.strip()[:300]}")
     return json.loads(done.stdout)

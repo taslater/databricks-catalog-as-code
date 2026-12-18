@@ -212,7 +212,7 @@ def svg(source: str) -> str:
     dot = graphviz.find("dot")
     if dot is None:
         raise DiagramError(graphviz.missing("dot"))
-    done = subprocess.run([dot, "-Tsvg"], input=source, capture_output=True, text=True)
+    done = subprocess.run([dot, "-Tsvg"], input=source, capture_output=True, encoding="utf-8")
     if done.returncode or done.stderr.strip():
         raise DiagramError(f"dot: {done.stderr.strip()}")
     return done.stdout[done.stdout.index("<svg"):]
@@ -234,12 +234,13 @@ def write_site(model: dict[str, dict], catalog: str, out: Path, when: datetime,
                        ".lineage.dot": lineage and lineage_source(model, lineage, schema)}
             for suffix, source in sources.items():
                 if source:
-                    (out / _file(schema, suffix)).write_text(source)
+                    (out / _file(schema, suffix)).write_text(source, encoding="utf-8", newline="\n")
                     drawings[suffix] = svg(source)
             (out / _file(schema)).write_text(_page(model, catalog, schema, names, drawings,
-                                                   lineage))
+                                                   lineage), encoding="utf-8", newline="\n")
             step.tick()
-    (out / "index.html").write_text(_index(model, catalog, names, when))
+    (out / "index.html").write_text(_index(model, catalog, names, when), encoding="utf-8",
+        newline="\n")
     return names
 
 

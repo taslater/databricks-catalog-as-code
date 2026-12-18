@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import report
 from .progress import Progress
-from .snapshot import SnapshotError, load, take, write
+from .snapshot import LINEAGE_CHOICES, LINEAGE_HELP, SnapshotError, load, take, write
 from .workspace import NoCredentials, Workspace
 
 
@@ -31,16 +31,19 @@ def main(argv: list[str] | None = None) -> int:
                         "information_schema)")
     p.add_argument("-o", "--out", default="snapshots/",
                    help="the file, or the folder to name one in (default: snapshots/)")
-    p.add_argument("--no-lineage", action="store_true",
-                   help="skip lineage, which takes one API call per table and one per column, "
-                        "or two queries with --warehouse")
+    p.add_argument("--lineage", choices=LINEAGE_CHOICES, metavar="{rest,warehouse,none}",
+                   help="where lineage comes from, with no default. rest: the lineage API, about "
+                        "one call per table plus one per column, slow on big schemas. warehouse: "
+                        "a few queries on the system tables, needs --warehouse and read access "
+                        "to system.access, and also reads query history, the jobs and table "
+                        "sizes. none: no lineage")
+    p.add_argument("--no-lineage", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--warehouse", metavar="ID",
-                   help="a SQL warehouse, to read tags, grants and lineage for the whole "
-                        "catalog in a few queries rather than in calls per object; what query "
-                        "history says wrote and read each object, and the jobs it ran in; and "
-                        "each table's size")
+                   help="a SQL warehouse, to read tags, grants and functions for the whole "
+                        "catalog in a few queries rather than in calls per object. With "
+                        "--lineage warehouse it also reads lineage")
     p.add_argument("--no-history", action="store_true",
-                   help="with --warehouse, don't read query history or the jobs")
+                   help="with --lineage warehouse, don't read query history or the jobs")
 
     p = sub.add_parser("diff", help="report what changed between two snapshots. Exits 1 "
                                     "when anything did")
@@ -52,10 +55,25 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "diff":
             return cmd_diff(args)
+        args.lineage = _lineage_choice(args)
         return cmd_snapshot(Workspace.connect(args.profile, args.warehouse), args)
     except (NoCredentials, SnapshotError) as e:
         print(f"ucmodel: {e}", file=sys.stderr)
         return 2
+
+
+def _lineage_choice(args: argparse.Namespace) -> str:
+    """The lineage source asked for, with `--no-lineage` as the old spelling of `none`."""
+    if args.no_lineage:
+        if args.lineage not in (None, "none"):
+            raise SnapshotError("--no-lineage means --lineage none, which --lineage "
+                                f"{args.lineage} contradicts")
+        return "none"
+    if args.lineage is None:
+        raise SnapshotError(LINEAGE_HELP)
+    if args.lineage == "warehouse" and not args.warehouse:
+        raise SnapshotError("--lineage warehouse needs a SQL warehouse: pass --warehouse ID")
+    return str(args.lineage)
 
 
 def _said(key: str, obj: dict) -> str:
@@ -71,7 +89,7 @@ def _said(key: str, obj: dict) -> str:
 def cmd_snapshot(ws: Workspace, args: argparse.Namespace) -> int:
     """Prints the file's path, and what it holds on stderr."""
     start = time.monotonic()
-    s = take(ws, args.catalog, args.schema, with_lineage=not args.no_lineage,
+    s = take(ws, args.catalog, args.schema, lineage_from=args.lineage,
              with_history=not args.no_history,
              progress=Progress.off() if args.quiet else Progress())
     path = write(s, args.out)

@@ -310,7 +310,7 @@ def write(g: dict, out: Path, *, tries: int | None = None,
         (out / name).write_bytes((ASSETS / name).read_bytes())
     page = page.replace("/*GRAPH*/null", json.dumps(g, separators=(",", ":")).replace("</", "<\\/"))
     path = out / PAGE
-    path.write_text(page, encoding="utf-8")
+    path.write_text(page, encoding="utf-8", newline="\n")
     return path
 
 
@@ -320,7 +320,7 @@ def sql_files(paths: list[Path]) -> list[tuple[str, str]]:
     for p in paths:
         found = sorted(p.rglob("*.sql")) if p.is_dir() else [p]
         for f in found:
-            name = str(f.relative_to(p)) if p.is_dir() else f.name
+            name = f.relative_to(p).as_posix() if p.is_dir() else f.name
             out.append((name, f.read_text(encoding="utf-8")))
     return out
 

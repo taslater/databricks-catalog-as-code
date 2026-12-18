@@ -2,12 +2,11 @@
 metric views, from ucmodel's `kinds` sample (`samples/kinds.sql`), with lineage as the
 platform recorded it for them."""
 
-import shutil
 from datetime import UTC, datetime
 
 import pytest
 
-from ucatlas import explore, layout
+from ucatlas import explore, graphviz, layout
 from ucatlas import sqllineage as sl
 from ucmodel import samples
 from ucmodel.lineage import Edge, Lineage
@@ -100,7 +99,7 @@ def test_the_summary_names_every_kind(g):
     assert explore.objects_said({"table": 2}) == "2 tables, 0 views"
 
 
-@pytest.mark.skipif(shutil.which("dot") is None, reason="needs Graphviz")
+@pytest.mark.skipif(graphviz.find("dot") is None, reason="needs Graphviz")
 def test_the_map_has_every_object_in_the_catalog(g):
     L = layout.build(g["nodes"], explore.layout_edges(g), tries=1)
     assert set(L["map"]["pos"]) == set(nodes(g))

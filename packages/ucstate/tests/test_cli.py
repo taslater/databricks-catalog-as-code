@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,7 @@ def no_config(monkeypatch, tmp_path):
     for name in [n for n in os.environ if n.startswith("DATABRICKS_")]:
         monkeypatch.delenv(name)
     config = tmp_path / "databrickscfg"
-    config.write_text("[someone]\nhost = https://example.cloud.databricks.com\n")
+    config.write_text("[someone]\nhost = https://example.cloud.databricks.com\n", encoding="utf-8")
     monkeypatch.setenv("DATABRICKS_CONFIG_FILE", str(config))
 
 
@@ -55,7 +56,7 @@ def test_the_warehouse_is_the_option_then_the_variable_then_project_yml(
         monkeypatch.setenv("DATABRICKS_WAREHOUSE_ID", variable)
     (tmp_path / "project.yml").write_text(
         (f"warehouse_id: {project_yml}\n" if project_yml else "")
-        + "schemas: [s]\ntargets:\n  dev: {catalog: ucstate_dev}\n")
+        + "schemas: [s]\ntargets:\n  dev: {catalog: ucstate_dev}\n", encoding="utf-8")
     argv = ["--project", str(tmp_path), "history", "--target", "dev"]
     assert main(["--warehouse", option, *argv] if option else argv) == 0
     assert seen == [expected]
@@ -156,14 +157,15 @@ def test_a_plan_against_a_snapshot_needs_no_workspace(offline, capsys, tmp_path)
 def test_a_blocked_change_lists_its_options_and_a_choice_unblocks_it(offline, capsys, tmp_path):
     project, snap = offline
     orders = project / "src" / "roundtrip" / "tables" / "orders.sql"
-    orders.write_text(orders.read_text().replace("status STRING", "state STRING"))
+    orders.write_text(orders.read_text(encoding="utf-8").replace("status STRING", "state STRING"),
+        encoding="utf-8")
     argv = ["--project", str(project), "plan", "--against", str(snap)]
     assert main([*argv, "-o", str(tmp_path / "plan.json")]) == 1
     out = capsys.readouterr().out
     assert "Planned against the snapshot" in out
     assert "ucstate rename-column roundtrip.orders status state  (it's a rename)" in out
     assert "ucstate allow drop_column roundtrip.orders.status" in out
-    saved = json.loads((tmp_path / "plan.json").read_text())
+    saved = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
     assert saved["against"] == load(snap).hash
     assert [o["command"][0] for o in saved["changes"][0]["options"]] == [
         "rename-column", "allow"]
@@ -179,7 +181,8 @@ def test_a_blocked_change_lists_its_options_and_a_choice_unblocks_it(offline, ca
 def test_apply_refuses_a_plan_made_against_a_snapshot(offline, monkeypatch, capsys, tmp_path):
     project, snap = offline
     orders = project / "src" / "roundtrip" / "tables" / "orders.sql"
-    orders.write_text(orders.read_text().replace("COMMENT 'One row per order'", ""))
+    orders.write_text(orders.read_text(encoding="utf-8").replace("COMMENT 'One row per order'",
+        ""), encoding="utf-8")
     main(["--project", str(project), "plan", "--against", str(snap), "-o",
           str(tmp_path / "plan.json")])
     monkeypatch.setattr(Workspace, "connect", classmethod(lambda cls, *a: None))
@@ -191,14 +194,14 @@ def test_apply_refuses_a_plan_made_against_a_snapshot(offline, monkeypatch, caps
 def test_a_transition_drafts_from_a_snapshot(offline, capsys):
     project, snap = offline
     orders = project / "src" / "roundtrip" / "tables" / "orders.sql"
-    text = orders.read_text()
-    orders.write_text(text.replace("order_id BIGINT", "order_id INT"))
+    text = orders.read_text(encoding="utf-8")
+    orders.write_text(text.replace("order_id BIGINT", "order_id INT"), encoding="utf-8")
     assert main(["--project", str(project), "plan", "--against", str(snap)]) == 1
-    assert (f"ucstate transition --object table:roundtrip.orders --against {snap}"
+    assert (f"ucstate transition --object table:roundtrip.orders --against {shlex.quote(str(snap))}"
             in capsys.readouterr().out)
     assert main(["--project", str(project), "transition", "--object", "roundtrip.orders",
                  "--against", str(snap), "--id", "narrow"]) == 0
-    assert (project / "migrations" / "narrow.sql").read_text().startswith(
+    assert (project / "migrations" / "narrow.sql").read_text(encoding="utf-8").startswith(
         "-- ucstate: transition\n-- id: narrow\n")
 
 
@@ -246,5 +249,5 @@ def test_the_choice_commands_need_no_workspace(offline, capsys):
                  "--id", "a-to-b"]) == 0
     assert main(["--project", str(project), "rename-table", "a", "roundtrip.b"]) == 2
     assert "a table is a two-part name" in capsys.readouterr().err
-    assert "drop_table: roundtrip.old" in (project / "project.yml").read_text()
-    assert "a-to-b" in (project / "refactor.yml").read_text()
+    assert "drop_table: roundtrip.old" in (project / "project.yml").read_text(encoding="utf-8")
+    assert "a-to-b" in (project / "refactor.yml").read_text(encoding="utf-8")

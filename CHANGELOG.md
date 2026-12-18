@@ -10,9 +10,40 @@ All notable changes are listed here. The format follows
 - A statement whose result is over the API's 25 MiB inline limit is run
   again with the result in external files, and read from them. Before, a
   big catalog's lineage or query history failed with "Inline byte limit
-  exceeded" and the snapshot fell back to REST or left it out.
+  exceeded", so `--lineage warehouse` could not read it.
 - `requests` is a declared dependency; the code already imported it through
   the SDK.
+
+## 0.2.0
+
+`ucmodel snapshot` and `ucatlas draw --catalog` now ask where lineage comes
+from, and the tools write UTF-8 on every platform. The three packages move
+to 0.2.0 together; `ucatlas` and `ucstate` need `ucmodel` 0.2.
+
+### Changed
+
+- `ucmodel snapshot` and `ucatlas draw --catalog` require
+  `--lineage rest|warehouse|none`: lineage is no longer read over REST by
+  default. `rest` is the lineage API, about one call per table and one per
+  column. `warehouse` reads lineage, query history, the jobs and table
+  sizes from the system tables in a few queries, needs `--warehouse`, and
+  fails rather than falling back to the API. `none` reads no lineage.
+- `--warehouse` alone reads tags, grants and functions' names in queries;
+  query history and sizes now come only with `--lineage warehouse`.
+- `--no-lineage` still works, as a hidden alias for `--lineage none`.
+- The `ucatlas serve` form asks where lineage comes from and preselects
+  nothing.
+- CI runs the tests on Windows too, and fails a text file opened without an
+  encoding on every platform.
+
+### Fixed
+
+- `ucatlas draw` on Windows: the `.dot` files and pages were written in the
+  locale's encoding (cp1252), so a comment with a character such as `—`
+  broke Graphviz's labels and no site was written. Every text file and pipe
+  is now read and written as UTF-8, and generated files with `\n` line
+  endings, in all three packages.
+- `ucatlas serve` passes POSIX paths to the commands it runs.
 
 ## 0.1.0
 

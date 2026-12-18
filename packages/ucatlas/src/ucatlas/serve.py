@@ -83,7 +83,8 @@ Runner = Callable[[str, list[str]], Result]
 def run_tool(tool: str, args: list[str]) -> Result:
     """Run `tool args` as `python -m tool args`, with the same Python as this server."""
     start = time.monotonic()
-    done = subprocess.run([sys.executable, "-m", tool, *args], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-m", tool, *args], capture_output=True,
+        encoding="utf-8")
     return Result(shlex.join([tool, *args]), done.returncode, done.stdout, done.stderr,
                   time.monotonic() - start)
 
@@ -172,8 +173,16 @@ class App:
             for schema in re.split(r"[\s,]+", form.get("schemas", "").strip()):
                 if schema:
                     args += ["--schema", _need(NAME, schema, "schema")]
-            if not form.get("lineage"):
-                args.append("--no-lineage")
+            choice = form.get("lineage", "")
+            if choice not in ("rest", "warehouse", "none"):
+                raise Refused("choose where lineage comes from: rest, warehouse or none. "
+                              "The UI never picks one")
+            warehouse = form.get("warehouse", "").strip()
+            if choice == "warehouse" and not warehouse:
+                raise Refused("lineage from a warehouse needs a warehouse id")
+            if warehouse:
+                args += ["--warehouse", _need(CATALOG, warehouse, "warehouse")]
+            args += ["--lineage", choice]
             return "ucmodel", [*args, "-o", _rel(self.snapshots) + "/"], "/"
         back = "/preview?" + urlencode({"snapshot": form.get("snapshot", "")})
         values = form.get("args", "").split()
@@ -258,11 +267,19 @@ class App:
                 '<label>Catalog <input type="text" name="catalog" required></label>'
                 '<label>Schemas <input type="text" name="schemas" '
                 'placeholder="all but information_schema"></label>'
-                '<label><input type="checkbox" name="lineage" value="1" checked> lineage</label>'
+                '<label>Warehouse id <input type="text" name="warehouse" '
+                'placeholder="needed for lineage from a warehouse"></label>'
+                '<label>Lineage <select name="lineage" required>'
+                '<option value="" selected disabled>choose one</option>'
+                '<option value="rest">rest: about one call per table and per column, slow on '
+                "big schemas</option>"
+                '<option value="warehouse">warehouse: a few queries on the system tables, '
+                "needs a warehouse id</option>"
+                '<option value="none">none: no lineage</option></select></label>'
                 "<button>Take it</button></form>"
-                '<p class="dim">Runs <code>ucmodel snapshot</code>. It reads the catalog over '
-                "REST, with no warehouse: about three calls per table, and with lineage one more "
-                "per table and per column.</p>")
+                '<p class="dim">Runs <code>ucmodel snapshot</code>. Reading takes about three '
+                "calls per table over REST. With a warehouse id, tags and grants are read in a "
+                "few queries, and lineage too if you choose it from the warehouse.</p>")
         if not self.has_ucstate:
             project = "<p class=\"dim\">ucstate isn't installed, so there are no plan " \
                       "previews.</p>"
@@ -321,7 +338,8 @@ class App:
         if root not in path.parents or not path.is_file():
             return Response(404, _page("Not found", ""))
         kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        return Response(200, path.read_text(), {"Content-Type": f"{kind}; charset=utf-8"})
+        return Response(200, path.read_text(encoding="utf-8"),
+            {"Content-Type": f"{kind}; charset=utf-8"})
 
     def preview(self, name: str) -> str:
         path, s = self.snapshot(name)
@@ -333,7 +351,7 @@ class App:
         ran = _ran(result)
         if result.code not in (0, 1) or not out.exists():
             return _page("Plan preview", ran + _output(result))
-        plan = json.loads(out.read_text())
+        plan = json.loads(out.read_text(encoding="utf-8"))
         changes, blocked = plan["changes"], [c for c in plan["changes"] if c["blocked"]]
         head = (f"<h1>The spec, planned against {escape(s.describe())}</h1>{ran}"
                 f"<p>{len(changes)} change{'s' if len(changes) != 1 else ''}"
@@ -412,7 +430,7 @@ def profiles() -> dict[str, str]:
     path = Path(os.environ.get("DATABRICKS_CONFIG_FILE", "~/.databrickscfg")).expanduser()
     config = configparser.ConfigParser(default_section="\0", interpolation=None)
     try:
-        config.read(path)
+        config.read(path, encoding="utf-8")
     except configparser.Error:
         return {}
     return {name: config[name].get("host", "") for name in config.sections()}
@@ -435,9 +453,9 @@ def _table(value: str) -> str:
 def _rel(path: Path) -> str:
     """The path from the current folder, as the commands take it."""
     try:
-        return str(path.resolve().relative_to(Path.cwd().resolve()))
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 def _code(text: str) -> str:

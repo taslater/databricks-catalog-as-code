@@ -101,7 +101,7 @@ def reader(ws: Workspace) -> None:
 
 
 def gh(*args: str, input: str | None = None) -> None:
-    subprocess.run(["gh", *args], input=input, text=True, check=True, capture_output=True)
+    subprocess.run(["gh", *args], input=input, encoding="utf-8", check=True, capture_output=True)
 
 
 def github_vars(ws: Workspace, sp: ServicePrincipal, repo: str, warehouse: str) -> None:

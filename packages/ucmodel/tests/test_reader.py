@@ -49,12 +49,12 @@ def test_a_schema_that_isnt_there_reads_as_none():
 def test_a_read_counts_each_object_as_it_finishes(tmp_path):
     raw = samples.raw("roundtrip")
     log = tmp_path / "log"
-    with log.open("w") as stream:
+    with log.open("w", encoding="utf-8") as stream:
         reader.read(SavedWorkspace(raw), raw["catalog"], ["roundtrip"],
                     progress=Progress(stream, live=False))
     s = raw["schemas"]["roundtrip"]
     n = len(s["tables"]) + len(s["functions"]) + len(s["volumes"])
-    lines = log.read_text().splitlines()
+    lines = log.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "listing schemas: 1 schema"
     assert lines[1].startswith("listing schemas: 1 done in ")
     assert lines[2] == f"reading tables, views, functions and volumes: {n} objects"

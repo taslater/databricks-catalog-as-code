@@ -28,15 +28,16 @@ def model() -> dict[str, dict]:
     files = sorted((HERE / "src").rglob("*.sql"),
                    key=lambda p: (ORDER.get(p.name, ORDER.get(p.parent.name, 3)), str(p)))
     return compile_statements((p.relative_to(HERE / "src").parts[0], s)
-                              for p in files for s in split_statements(p.read_text()))
+                              for p in files
+                              for s in split_statements(p.read_text(encoding="utf-8")))
 
 
 def lineage() -> Lineage:
-    return Lineage.from_json(json.loads((HERE / "lineage.json").read_text()))
+    return Lineage.from_json(json.loads((HERE / "lineage.json").read_text(encoding="utf-8")))
 
 
 def sql_files() -> list[tuple[str, str]]:
-    return [(p.name, p.read_text()) for p in sorted((HERE / "jobs").glob("*.sql"))]
+    return [(p.name, p.read_text(encoding="utf-8")) for p in sorted((HERE / "jobs").glob("*.sql"))]
 
 
 def take() -> snapshot.Snapshot:

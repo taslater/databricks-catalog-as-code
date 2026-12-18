@@ -55,7 +55,7 @@ came from:
   the SQL files don't, such as notebooks, but not how a column was
   computed.
 - **Query history**, when the snapshot was read with a warehouse
-  (`ucmodel snapshot --warehouse`): each statement that wrote an object in
+  (`ucmodel snapshot --lineage warehouse --warehouse ID`): each statement that wrote an object in
   the last 90 days, from the lineage joined to `system.query.history`, one
   per text, the latest ten for each object. Its SQL is read as a file's is,
   so it gives column lineage, joins and filters for writes no SQL file

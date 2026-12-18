@@ -2,7 +2,7 @@
 # its own pyproject.toml, and only ucmodel is shared (README.md, Packages).
 [project]
 name = "uc-dev"
-version = "0.1.0"
+version = "0.2.0"
 description = "Development environment for ucmodel, ucstate and ucatlas"
 requires-python = ">=3.11"
 dependencies = [
@@ -49,3 +49,11 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["packages/ucmodel/tests", "packages/ucstate/tests", "packages/ucatlas/tests"]
+# PEP 597: a text file or pipe opened without `encoding=` uses the locale's, which is not
+# UTF-8 on Windows. The warning is only raised under PYTHONWARNDEFAULTENCODING=1
+# (or `python -X warn_default_encoding`), which CI sets and AGENTS.md says to set.
+# Libraries we don't own are exempt; our own code is not.
+filterwarnings = [
+    "error::EncodingWarning",
+    "ignore::EncodingWarning:databricks",
+]

@@ -5,7 +5,8 @@ Not affiliated with or endorsed by Databricks.
 Draws a Databricks Unity Catalog, or a snapshot of one, as a static site: an
 ER diagram and a lineage graph for each schema, and a list of its objects
 with their columns, keys, comments and column lineage. It reads the catalog
-with `ucmodel` and the lineage API, over REST, so it needs no SQL warehouse.
+with `ucmodel`, over REST, and lineage from the lineage API or, as you
+choose, a SQL warehouse.
 It also writes an interactive explorer of a snapshot, and serves a local UI
 over the commands.
 
@@ -17,8 +18,10 @@ python3 -m http.server --bind 127.0.0.1 --directory site 8000   # then open loca
 
 `--snapshot` draws a file that `ucmodel snapshot` wrote, with no workspace
 and no credentials. Without `--schema` it draws every schema but
-`information_schema`, or every schema in the snapshot. `--no-lineage` skips
-column lineage, which takes one API call per column.
+`information_schema`, or every schema in the snapshot. With `--catalog`,
+`--lineage rest|warehouse|none` is required: `rest` takes one API call per
+column, and `warehouse` reads lineage in a few queries with `--warehouse ID`.
+With `--snapshot`, `--no-lineage` leaves out the lineage the file holds.
 
 ## The explorer
 
